@@ -19,11 +19,6 @@ PanelWindow {
 
     // ── Interface ──────────────────────────────────────────────
     visible: false
-    signal requestClose()
-    signal requestToggle()
-    onRequestToggle: visible ? close() : (visible = true)
-    onRequestClose: close()
-
     function close() { visible = false }
 
     // ── Paths ──────────────────────────────────────────────────
@@ -52,7 +47,7 @@ PanelWindow {
     GlobalShortcut {
         name: "wallpaper"
         description: "Toggle wallpaper/palette picker"
-        onPressed: root.requestToggle()
+        onPressed: root.visible = !root.visible
     }
 
     // ── Data: wallpapers ───────────────────────────────────────

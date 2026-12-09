@@ -3,105 +3,98 @@
 # theme-apply restore                 re-apply last choice (startup)
 # theme-apply palettes                list: name<TAB>bg<TAB>accent
 #
-# Palettes: ~/.config/themes/<name>/colors.toml (same format as community themes).
+# Templates use {{ key }} placeholders, filled from the theme's colors.toml.
 set -euo pipefail
 
 CFG="${XDG_CONFIG_HOME:-$HOME/.config}"
+THEMES="$CFG/themes"
 LAST="${XDG_STATE_HOME:-$HOME/.local/state}/hyprdot-last"   # line 1 wallpaper, line 2 palette
-DIRS="$CFG/themes"
 
-# value of top-level `key = "#hex"` in colors.toml ($1=file $2=key), empty if absent
-tget() { sed -nE "s/^$2[[:space:]]*=[[:space:]]*[\"']?(#[0-9a-fA-F]{6}).*/\1/p" "$1" | head -n1; }
-# first non-empty of keys ($1=file, rest=keys)
-tfirst() { local f=$1 k v; shift; for k; do v=$(tget "$f" "$k"); [ -z "$v" ] || { echo "$v"; return 0; }; done; return 0; }
+declare -A C   # color key -> value, filled by load_colors
+SEDF=""        # sed script made by load_colors
 
-find_colors() {  # name -> path of colors.toml
-    local d IFS=:
-    for d in $DIRS; do [ -f "$d/$1/colors.toml" ] && { echo "$d/$1/colors.toml"; return; }; done
-    return 1
-}
+# "key value" lines from a colors.toml, value matching regex $2
+toml_pairs() { sed -nE "s/^([a-z_]+)[[:space:]]*=[[:space:]]*[\"']?($2).*/\1 \2/p" "$1"; }
 
-apply() {
-    local wall="$1" pal="$2" conf k v t
-    [[ "$pal" =~ ^[A-Za-z0-9_.-]+$ ]] && conf=$(find_colors "$pal") || { echo "unknown palette: $pal" >&2; exit 1; }
-    [ -f "$wall" ] || { echo "no such file: $wall" >&2; exit 1; }
+load_colors() {  # palette-name
+    local conf="$THEMES/$1/colors.toml" k v
+    [[ "$1" =~ ^[A-Za-z0-9_.-]+$ && -f "$conf" ]] || { echo "unknown palette: $1" >&2; exit 1; }
 
-    # palette: template token -> Omarchy key(s), first present wins
-    local -A M=(
-        [surface]="background"
-        [surface_dim]="dark_background background"
-        [surface_container_low]="lighter_background background"
-        [surface_container]="selection lighter_background background"
-        [surface_variant]="selection lighter_background background"
-        [on_surface]="foreground"
-        [on_surface_variant]="dark_foreground muted foreground"
-        [primary]="accent"
-        [primary_fixed_dim]="accent"
-        [on_primary_fixed]="background"
-        [error]="red"
-    )
-    local sedf; sedf=$(mktemp)
-    for t in "${!M[@]}"; do
-        v=$(tfirst "$conf" ${M[$t]})
-        [ -n "$v" ] || { echo "$pal: missing ${M[$t]}" >&2; rm -f "$sedf"; exit 1; }
-        echo "s|{{colors\.$t\.default\.hex}}|$v|g; s|{{colors\.$t\.default\.hex_stripped}}|${v#\#}|g" >> "$sedf"
+    C=()
+    while read -r k v; do C[$k]=$v; done < <(toml_pairs "$conf" '#[0-9a-fA-F]{6}')
+
+    # required
+    for k in background foreground accent red green yellow blue magenta cyan; do
+        [ -n "${C[$k]:-}" ] || { echo "$1: missing $k" >&2; exit 1; }
     done
-
-    # plain {{ key }} placeholders (alacritty template): every `key = "#hex"` in colors.toml
-    local -A C
-    while read -r k v; do C[$k]=$v; done < <(sed -nE "s/^([a-z_]+)[[:space:]]*=[[:space:]]*[\"']?(#[0-9a-fA-F]{6}).*/\1 \2/p" "$conf")
-    : "${C[selection_background]:=${C[selection]:-${C[background]}}}"
-    : "${C[selection_foreground]:=${C[foreground]}}"
+    # optional, with fallbacks
+    : "${C[dark_foreground]:=${C[muted]:-${C[foreground]}}}"
+    : "${C[muted]:=${C[dark_foreground]}}"
     : "${C[bright_foreground]:=${C[light_foreground]:-${C[foreground]}}}"
-    : "${C[muted]:=${C[dark_foreground]:-${C[foreground]}}}"
-    for k in red green yellow blue magenta cyan; do
-        [ -n "${C[$k]:-}" ] || { echo "$pal: missing $k" >&2; rm -f "$sedf"; exit 1; }
-        : "${C[bright_$k]:=${C[$k]}}"
-    done
-    # borders: theme's own gradient string, else accent / grey (like Omarchy's hypr_gradient)
+    : "${C[dark_background]:=${C[background]}}"
+    : "${C[lighter_background]:=${C[background]}}"
+    : "${C[selection]:=${C[lighter_background]}}"
+    : "${C[selection_background]:=${C[selection]}}"
+    : "${C[selection_foreground]:=${C[foreground]}}"
+    for k in red green yellow blue magenta cyan; do : "${C[bright_$k]:=${C[$k]}}"; done
+
+    SEDF=$(mktemp)
+    for k in "${!C[@]}"; do echo "s|{{ $k }}|${C[$k]}|g" >> "$SEDF"; done
+
+    # border gradients are strings, not hex: theme's own, else accent / grey
     local ab ib
     ab=$(sed -nE 's/^hyprland_active_border[[:space:]]*=[[:space:]]*"(.*)".*/\1/p' "$conf" | head -n1)
     ib=$(sed -nE 's/^hyprland_inactive_border[[:space:]]*=[[:space:]]*"(.*)".*/\1/p' "$conf" | head -n1)
     : "${ab:=rgb(${C[accent]#\#})}"
     : "${ib:=rgba(595959aa)}"
-    printf 's|{{ hypr_active_border }}|%s|g\ns|{{ hypr_inactive_border }}|%s|g\n' "${ab//[&|\\]/}" "${ib//[&|\\]/}" >> "$sedf"
-    for k in "${!C[@]}"; do echo "s|{{ $k }}|${C[$k]}|g" >> "$sedf"; done
+    printf 's|{{ hypr_active_border }}|%s|g\ns|{{ hypr_inactive_border }}|%s|g\n' "${ab//[&|\\]/}" "${ib//[&|\\]/}" >> "$SEDF"
+}
 
-    # wallpaper (swww; daemon started on demand)
+set_wallpaper() {  # file
+    [ -f "$1" ] || { echo "no such file: $1" >&2; exit 1; }
     pgrep -x swww-daemon >/dev/null || { setsid -f swww-daemon >/dev/null 2>&1; sleep 0.5; }
-    swww img "$wall" --transition-type "${TRANSITION:-fade}"
+    swww img "$1" --transition-type "${TRANSITION:-fade}"
+}
 
-    render() { mkdir -p "$(dirname "$2")"; sed -f "$sedf" "$CFG/templates/$1" > "$2.tmp" && mv "$2.tmp" "$2"; }
+render() {  # template out
+    mkdir -p "$(dirname "$2")"
+    sed -f "$SEDF" "$CFG/templates/$1" > "$2.tmp" && mv "$2.tmp" "$2"
+}
+
+render_all() {
     render gtk-colors.css      "$CFG/gtk-3.0/colors.css"
     render gtk-colors.css      "$CFG/gtk-4.0/colors.css"
     render alacritty.toml      "$CFG/alacritty/colors.toml"
     render hyprland-colors.lua "$CFG/hypr/hyprland-colors.lua"
     [ "${NO_RELOAD:-0}" = 1 ] || hyprctl reload >/dev/null 2>&1 || true
     render quickshell.qml      "$CFG/quickshell/Colors.qml"    # last: reloads the shell
-    rm -f "$sedf"
+}
 
-    mkdir -p "$(dirname "$LAST")"; printf '%s\n%s\n' "$wall" "$pal" > "$LAST"
+apply() {  # wallpaper palette
+    load_colors "$2"
+    set_wallpaper "$1"
+    render_all
+    rm -f "$SEDF"
+    mkdir -p "$(dirname "$LAST")"; printf '%s\n%s\n' "$1" "$2" > "$LAST"
 }
 
 case "${1:-}" in
     palettes)
-        declare -A seen
-        IFS=: read -ra ds <<< "$DIRS"
-        for d in "${ds[@]}"; do
-            for f in "$d"/*/colors.toml; do
-                [ -f "$f" ] || continue
-                n=$(basename "$(dirname "$f")")
-                [ -n "${seen[$n]:-}" ] && continue; seen[$n]=1
-                printf '%s\t%s\t%s\n' "$n" "$(tget "$f" background)" "$(tget "$f" accent)"
-            done
+        for f in "$THEMES"/*/colors.toml; do
+            [ -f "$f" ] || continue
+            bg=$(toml_pairs "$f" '#[0-9a-fA-F]{6}' | sed -n 's/^background //p')
+            ac=$(toml_pairs "$f" '#[0-9a-fA-F]{6}' | sed -n 's/^accent //p')
+            printf '%s\t%s\t%s\n' "$(basename "$(dirname "$f")")" "$bg" "$ac"
         done ;;
     restore)
-        # first boot: no last choice -> any theme + first wallpaper, so Quickshell has a Colors.qml
+        # first boot: no last choice -> first working theme + first wallpaper, so Quickshell has a Colors.qml
         if [ -f "$LAST" ]; then { read -r w; read -r p; } < "$LAST"; TRANSITION=none NO_RELOAD=1 apply "$w" "$p"
         elif [ ! -f "$CFG/quickshell/Colors.qml" ]; then
-            w=$(ls "$HOME"/Pictures/Wallpapers/* 2>/dev/null | head -n1 || true)
-            p=$("$0" palettes | cut -f1 | sed -n 1p)
-            [ -n "$w" ] && [ -n "$p" ] && TRANSITION=none NO_RELOAD=1 apply "$w" "$p"
+            w=$(ls "$HOME"/Pictures/Wallpapers/* 2>/dev/null | sed -n 1p)
+            [ -n "$w" ] || exit 0
+            for p in $("$0" palettes | cut -f1); do
+                ( TRANSITION=none NO_RELOAD=1 apply "$w" "$p" ) 2>/dev/null && break
+            done
         fi ;;
     "") sed -n '2,4p' "$0" | sed 's/^# //'; exit 1 ;;
     *)  apply "$1" "${2:?palette name required}" ;;
