@@ -25,7 +25,6 @@ ShellRoot {
     Osd {}
     NotificationPopup {}
 
-    WallpaperPicker {}
 
     CalendarPopup {
         visible: root.calendarVisible
