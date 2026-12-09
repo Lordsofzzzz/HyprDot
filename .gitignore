@@ -6,6 +6,7 @@ alacritty/colors.toml
 gtk-3.0/colors.css
 gtk-4.0/colors.css
 hypr/hyprland-colors.lua
+hypr/hyprlock.conf
 quickshell/Colors.qml
 
 # Generated settings / runtime data

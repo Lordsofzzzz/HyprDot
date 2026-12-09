@@ -8,6 +8,9 @@ hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd("alacritty"))
 hl.bind(mainMod .. " + D", hl.dsp.global("quickshell:launcher"))
 hl.bind(mainMod .. " + W", hl.dsp.global("quickshell:wifi"))
 
+-- Lock screen
+hl.bind(mainMod .. " + SHIFT + L", hl.dsp.exec_cmd("hyprlock"))
+
 -- Screenshots (grim + slurp)
 hl.bind("Print",               hl.dsp.exec_cmd("grim"))
 hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd("grim -g \"$(slurp)\""))

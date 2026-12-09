@@ -40,7 +40,10 @@ load_colors() {  # palette-name
 
     SEDF=$(mktemp)
     trap 'rm -f "$SEDF"' EXIT
-    for k in "${!C[@]}"; do echo "s|{{ $k }}|${C[$k]}|g" >> "$SEDF"; done
+    for k in "${!C[@]}"; do
+        echo "s|{{ $k }}|${C[$k]}|g" >> "$SEDF"
+        echo "s|{{ ${k}_hex }}|${C[$k]#\#}|g" >> "$SEDF"   # no leading '#', for hyprlock rgba()
+    done
 
     # border gradients are strings, not hex: theme's own, else accent / grey
     local ab ib
@@ -84,12 +87,14 @@ render_all() {
     render gtk4-colors.css     "$CFG/gtk-4.0/colors.css"
     render alacritty.toml      "$CFG/alacritty/colors.toml"
     render hyprland-colors.lua "$CFG/hypr/hyprland-colors.lua"
+    render hyprlock.conf       "$CFG/hypr/hyprlock.conf"
     [ "${NO_RELOAD:-0}" = 1 ] || hyprctl reload >/dev/null 2>&1 || true
 }
 
 apply() {  # wallpaper palette
     load_colors "$2"
     set_wallpaper "$1" || return 1
+    local wp; wp=$(realpath "$1"); printf 's|{{ wallpaper }}|%s|g\n' "${wp//[&|\\]/\\&}" >> "$SEDF"   # hyprlock background path
     render_all
     local colors="$CFG/quickshell/Colors.qml"
     mkdir -p "$(dirname "$colors")" "$(dirname "$LAST")"
