@@ -30,7 +30,9 @@ PanelWindow {
     // ── State ──────────────────────────────────────────────────
     property int row: 0               // 0 = wallpaper, 1 = palette
     property string applyError: ""
-    property string pendingWallpaper: ""
+    property bool applyPending: false
+    property bool wallpaperRestorePending: false
+    property var savedWallpaper: null
 
     anchors { top: true; bottom: true; left: true; right: true }
     exclusiveZone: -1
@@ -59,6 +61,7 @@ PanelWindow {
         nameFilters: ["*.png", "*.jpg", "*.jpeg", "*.webp", "*.PNG", "*.JPG", "*.JPEG", "*.WEBP"]
         showDirs: false
         sortField: FolderListModel.Name
+        onStatusChanged: if (status === FolderListModel.Ready) root.restoreWallpaper()
     }
 
     // ── Data: palettes (name, bg, accent) ──────────────────────
@@ -66,26 +69,24 @@ PanelWindow {
 
     Process {
         id: palProc
-        command: [root.script, "palettes", "--with-current"]
+        command: [root.script, "palettes", "--with-selection"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const lines = text.split("\n")
-                const saved = lines.shift()
+                root.savedWallpaper = lines.shift()
+                const savedPalette = lines.shift()
                 let selected = 0
                 for (const line of lines) {
                     const fields = line.split("\t")
                     if (fields.length < 3) continue
-                    if (fields[0] === saved) selected = palModel.count
+                    if (fields[0] === savedPalette) selected = palModel.count
                     palModel.append({ pname: fields[0], pbg: fields[1], pacc: fields[2] })
                 }
                 if (palModel.count > 0) {
                     palList.currentIndex = selected
-                    if (root.visible && root.pendingWallpaper)
-                        root.startThemeApply(root.pendingWallpaper)
-                } else if (root.pendingWallpaper) {
-                    root.pendingWallpaper = ""
-                    root.applyError = "No palettes found in " + root.cfgDir + "/themes"
                 }
+                root.restoreWallpaper()
+                if (root.visible && root.applyPending) root.applySelection()
             }
         }
         stderr: StdioCollector {
@@ -94,7 +95,9 @@ PanelWindow {
     }
 
     onVisibleChanged: {
-        pendingWallpaper = ""
+        applyPending = false
+        wallpaperRestorePending = visible
+        savedWallpaper = null
         if (visible) {
             row = 0
             applyError = ""
@@ -118,27 +121,46 @@ PanelWindow {
     }
 
     // ── Actions ────────────────────────────────────────────────
+    function restoreWallpaper() {
+        if (!wallpaperRestorePending || savedWallpaper === null || wallModel.status !== FolderListModel.Ready)
+            return
+        wallpaperRestorePending = false
+        let selected = wallModel.count ? 0 : -1
+        for (let i = 0; i < wallModel.count; ++i) {
+            if (wallModel.get(i, "filePath") === savedWallpaper) {
+                selected = i
+                break
+            }
+        }
+        wallList.currentIndex = selected
+        if (applyPending) applySelection()
+    }
+
     function step(d) {
+        applyPending = false
+        if (row === 0) wallpaperRestorePending = false
         var l = row === 0 ? wallList : palList
         if (d < 0) l.decrementCurrentIndex()
         else l.incrementCurrentIndex()
     }
 
     function applySelection() {
-        if (applyProc.running || wallList.currentIndex < 0) return
+        if (applyProc.running) return
+        if (wallpaperRestorePending || savedWallpaper === null) {
+            applyPending = true
+            return
+        }
+        applyPending = false
+        if (wallList.currentIndex < 0) return
         const wallpaper = wallModel.get(wallList.currentIndex, "filePath")
         if (palModel.count === 0) {
-            if (palProc.running)
-                pendingWallpaper = wallpaper
-            else
-                applyError = "No palettes found in " + cfgDir + "/themes"
+            applyError = "No palettes found in " + cfgDir + "/themes"
             return
         }
         startThemeApply(wallpaper)
     }
 
     function startThemeApply(wallpaper) {
-        pendingWallpaper = ""
         applyError = ""
         applyProc.command = ["bash", script, wallpaper,
                              palModel.get(Math.max(0, palList.currentIndex)).pname]
@@ -272,6 +294,7 @@ PanelWindow {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
                         root.row = 0
+                        root.wallpaperRestorePending = false
                         wallList.currentIndex = card.index
                         root.applySelection()
                     }
@@ -411,7 +434,7 @@ PanelWindow {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
             text: applyProc.running ? "Applying wallpaper…" :
-                  root.pendingWallpaper ? "Loading palettes…" :
+                  root.applyPending ? "Loading selection…" :
                   root.applyError || "↑↓ switch row   ←→ scroll   ↵ apply   esc close"
             color: Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.6)
             font.family: "Inter"; font.pixelSize: 11

@@ -93,7 +93,9 @@ apply() {  # wallpaper palette
 
 case "${1:-}" in
     palettes)
-        if [[ ${2:-} == --with-current ]]; then
+        if [[ ${2:-} == --with-selection ]]; then
+            if [[ -r "$LAST" ]]; then head -n 2 "$LAST"; else printf '\n\n'; fi
+        elif [[ ${2:-} == --with-current ]]; then
             current=""
             if [[ -r "$LAST" ]]; then current=$(sed -n '2p' "$LAST"); fi
             printf '%s\n' "$current"
