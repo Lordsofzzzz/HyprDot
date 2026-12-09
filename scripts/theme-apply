@@ -53,7 +53,7 @@ load_colors() {  # palette-name
 
 set_wallpaper() {  # file
     [ -f "$1" ] || { echo "no such file: $1" >&2; exit 1; }
-    local attempt
+    local attempt transition_fps
     command -v awww >/dev/null || { echo "awww is missing from PATH" >&2; return 1; }
     if ! awww query >/dev/null 2>&1; then
         command -v awww-daemon >/dev/null || { echo "awww-daemon is missing from PATH" >&2; return 1; }
@@ -63,7 +63,15 @@ set_wallpaper() {  # file
             sleep 0.1
         done
     fi
-    awww img "$1" --transition-type "${TRANSITION:-random}"
+    transition_fps=${AWWW_TRANSITION_FPS:-$(
+        hyprctl monitors -j 2>/dev/null |
+            sed -n 's/.*"refreshRate":[[:space:]]*\([0-9]*\).*/\1/p' |
+            head -n1
+    )}
+    transition_fps=${transition_fps:-60}
+    awww img "$1" --transition-type "${TRANSITION:-random}" \
+        --transition-fps "$transition_fps" \
+        --transition-duration "${AWWW_TRANSITION_DURATION:-1.2}"
 }
 
 render() {  # template out
