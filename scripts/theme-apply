@@ -8,7 +8,7 @@ set -euo pipefail
 
 CFG="${XDG_CONFIG_HOME:-$HOME/.config}"
 THEMES="$CFG/themes"
-LAST="${XDG_STATE_HOME:-$HOME/.local/state}/hyprdot-last"   # line 1 wallpaper, line 2 palette
+LAST="${XDG_CACHE_HOME:-$HOME/.cache}/hyprdot/state"   # line 1 wallpaper, line 2 palette
 
 declare -A C   # color key -> value, filled by load_colors
 SEDF=""        # sed script made by load_colors
