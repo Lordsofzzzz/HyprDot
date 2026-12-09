@@ -117,7 +117,8 @@ Terminal config. Colors (background, foreground, cursor, ANSI) come from the gen
 | `templates/quickshell.qml` | `~/.config/quickshell/Colors.qml` |
 | `templates/alacritty.toml` | `~/.config/alacritty/colors.toml` |
 | `templates/hyprland-colors.lua` | `~/.config/hypr/hyprland-colors.lua` |
-| `templates/gtk-colors.css` | `~/.config/gtk-3.0/colors.css` + `~/.config/gtk-4.0/colors.css` |
+| `templates/gtk-colors.css` | `~/.config/gtk-3.0/colors.css` |
+| `templates/gtk4-colors.css` | `~/.config/gtk-4.0/colors.css` |
 
 ### `scripts/`
 
@@ -125,11 +126,10 @@ Terminal config. Colors (background, foreground, cursor, ANSI) come from the gen
 - Palettes: `~/.config/themes/<name>/colors.toml`. Drop a community theme folder in there and it shows up in the picker.
 - Wallpapers: `~/Pictures/Wallpapers` (override with `HYPRDOT_WALLPAPERS`).
 
-### `gtk-3.0/`
+### GTK stylesheets
 
-Contains `gtk.css` that imports the generated `colors.css`. The `colors.css` file defines libadwaita/GTK named colors — accent, window, headerbar, popover, view, and card surfaces.
+Both `gtk-3.0/gtk.css` and `gtk-4.0/gtk.css` import their generated `colors.css`. GTK 3 uses named theme colors. GTK 4 uses libadwaita CSS variables.
 
-> GTK4 configuration is generated locally.
 
 ---
 

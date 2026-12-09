@@ -73,7 +73,7 @@ render() {  # template out
 
 render_all() {
     render gtk-colors.css      "$CFG/gtk-3.0/colors.css"
-    render gtk-colors.css      "$CFG/gtk-4.0/colors.css"
+    render gtk4-colors.css     "$CFG/gtk-4.0/colors.css"
     render alacritty.toml      "$CFG/alacritty/colors.toml"
     render hyprland-colors.lua "$CFG/hypr/hyprland-colors.lua"
     [ "${NO_RELOAD:-0}" = 1 ] || hyprctl reload >/dev/null 2>&1 || true

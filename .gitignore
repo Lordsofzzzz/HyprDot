@@ -5,7 +5,6 @@ AGENTS.md
 alacritty/colors.toml
 gtk-3.0/colors.css
 gtk-4.0/colors.css
-gtk-4.0/gtk.css
 hypr/hyprland-colors.lua
 quickshell/Colors.qml
 
