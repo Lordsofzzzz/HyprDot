@@ -131,13 +131,6 @@ Contains `gtk.css` that imports the generated `colors.css`. The `colors.css` fil
 
 > GTK4 configuration is generated locally.
 
-### `uwsm/`
-
-Systemd user session environment variables sourced by `uwsm`:
-- NVIDIA driver vars (`LIBVA_DRIVER_NAME=nvidia`, `__GLX_VENDOR_LIBRARY_NAME=nvidia`, `GBM_BACKEND=nvidia-drm`)
-- Qt platform theme (`QT_QPA_PLATFORMTHEME=gtk3`)
-- Cursor sizes (`XCURSOR_SIZE=24`, `HYPRCURSOR_SIZE=24`)
-
 ---
 
 Keep the existing generated color files until `theme-apply` is available. Quickshell requires `Colors.qml` to start.
