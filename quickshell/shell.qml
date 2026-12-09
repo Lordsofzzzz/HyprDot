@@ -33,6 +33,7 @@ ShellRoot {
     }
 
     PowerMenu {}
+    WallpaperPicker {}
 
     Variants {
         model: Quickshell.screens

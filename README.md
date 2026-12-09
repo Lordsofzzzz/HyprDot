@@ -25,7 +25,7 @@ Hyprland dotfiles — the repo lives directly at `~/.config`, no symlink manager
 - [Hyprland](https://hyprland.org/) (0.55+ for Lua API) — Wayland compositor
 - [Quickshell](https://quickshell.org/) — Qt-based Wayland shell (bar, launcher, system tray)
 - [Alacritty](https://alacritty.org/) — terminal emulator
-- [swaybg](https://github.com/swaywm/swaybg) — wallpaper display
+- [swww](https://github.com/LGFae/swww) — wallpaper daemon (renamed `awww` upstream; use whichever your distro ships)
 - [grim](https://sr.ht/~emersion/grim/) + [slurp](https://github.com/emersion/slurp) — screenshots
 - [wpctl](https://github.com/PipeWire/wireplumber) — audio control
 - [brightnessctl](https://github.com/Hummer12007/brightnessctl) — backlight control
@@ -106,11 +106,11 @@ Color values are exposed via a generated singleton `Colors.qml`. The OSD is trig
 
 ### `alacritty/`
 
-Terminal config with Catppuccin Mocha ANSI palette and a Material You background/foreground.
+Terminal config. Colors (background, foreground, cursor, ANSI) come from the generated `colors.toml`.
 
 ### `templates/`
 
-The planned `theme-apply` command will render these templates to the following files.
+`scripts/theme-apply` renders these templates (colors from `themes/<name>/colors.toml`):
 
 | Template | Generates |
 |---|---|
@@ -118,6 +118,12 @@ The planned `theme-apply` command will render these templates to the following f
 | `templates/alacritty.toml` | `~/.config/alacritty/colors.toml` |
 | `templates/hyprland-colors.lua` | `~/.config/hypr/hyprland-colors.lua` |
 | `templates/gtk-colors.css` | `~/.config/gtk-3.0/colors.css` + `~/.config/gtk-4.0/colors.css` |
+
+### `scripts/`
+
+- `scripts/theme-apply` — `theme-apply <wallpaper> <palette>`, `restore`, `palettes`. Sets wallpaper via swww, renders templates, reloads Hyprland.
+- Palettes: `~/.config/themes/<name>/colors.toml`. Drop a community theme folder in there and it shows up in the picker.
+- Wallpapers: `~/Pictures/Wallpapers` (override with `HYPRDOT_WALLPAPERS`).
 
 ### `gtk-3.0/`
 
@@ -150,6 +156,7 @@ SUPER is the Windows/Mod4 key.
 | `SUPER+SHIFT+Q` | Logout |
 | `SUPER+W` | Toggle WiFi panel |
 | `SUPER+L` | Toggle power menu |
+| `SUPER+T` | Wallpaper + palette picker (↑↓ row, ←→ scroll, ↵ apply) |
 | `ALT+C` | Toggle calendar popup |
 | `SUPER+S` | Toggle scratchpad (special workspace "magic") |
 | `SUPER+SHIFT+S` | Move window to scratchpad |

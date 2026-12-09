@@ -1,0 +1,367 @@
+// ── Wallpaper + Palette picker ─────────────────────────────────────
+// Full-screen overlay. Two carousels: wallpapers (top), palettes (bottom).
+// ↑↓ switch row · ←→ scroll · ↵ apply both + close · Esc close
+// Toggle: hyprctl dispatch global quickshell:wallpaper  (SUPER+T)
+// Backend: ~/.config/scripts/theme-apply
+
+import QtQuick
+import QtQuick.Layouts
+import Qt.labs.folderlistmodel
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+import Quickshell.Hyprland
+import Quickshell.Widgets
+import "."
+
+PanelWindow {
+    id: root
+
+    // ── Interface ──────────────────────────────────────────────
+    visible: false
+    signal requestClose()
+    signal requestToggle()
+    onRequestToggle: visible ? close() : (visible = true)
+    onRequestClose: close()
+
+    function close() { visible = false }
+
+    // ── Paths ──────────────────────────────────────────────────
+    readonly property string home: Quickshell.env("HOME")
+    readonly property string cfgDir: Quickshell.env("XDG_CONFIG_HOME") || (home + "/.config")
+    readonly property string script: cfgDir + "/scripts/theme-apply"
+    readonly property string wallDir: Quickshell.env("HYPRDOT_WALLPAPERS") || (home + "/Pictures/Wallpapers")
+
+    // ── State ──────────────────────────────────────────────────
+    property int row: 0               // 0 = wallpaper, 1 = palette
+
+    anchors { top: true; bottom: true; left: true; right: true }
+    exclusiveZone: -1
+    color: "transparent"
+
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+    WlrLayershell.namespace: "wallpaper-picker"
+
+    HyprlandFocusGrab {
+        windows: [root]
+        active: root.visible
+        onCleared: root.close()
+    }
+
+    GlobalShortcut {
+        name: "wallpaper"
+        description: "Toggle wallpaper/palette picker"
+        onPressed: root.requestToggle()
+    }
+
+    // ── Data: wallpapers ───────────────────────────────────────
+    FolderListModel {
+        id: wallModel
+        folder: "file://" + root.wallDir
+        nameFilters: ["*.png", "*.jpg", "*.jpeg", "*.webp", "*.PNG", "*.JPG", "*.JPEG", "*.WEBP"]
+        showDirs: false
+        sortField: FolderListModel.Name
+    }
+
+    // ── Data: palettes (name, bg, accent) ──────────────────────
+    ListModel { id: palModel }
+
+    Process {
+        id: palProc
+        command: [root.script, "palettes"]
+        stdout: SplitParser {
+            onRead: line => {
+                var f = line.split("\t")
+                if (f.length < 3) return
+                palModel.append({ pname: f[0], pbg: f[1], pacc: f[2] })
+            }
+        }
+        stderr: StdioCollector {
+            onStreamFinished: if (text.length > 0) print("[wallpaper] palettes:", text)
+        }
+    }
+
+    onVisibleChanged: {
+        if (visible) {
+            row = 0
+            palModel.clear()
+            palProc.running = true
+            keys.forceActiveFocus()
+        }
+    }
+
+    // ── Actions ────────────────────────────────────────────────
+    function step(d) {
+        var l = row === 0 ? wallList : palList
+        if (d < 0) l.decrementCurrentIndex()
+        else l.incrementCurrentIndex()
+    }
+
+    function apply() {
+        if (wallModel.count === 0 || palModel.count === 0) return
+        Quickshell.execDetached([script, wallModel.get(wallList.currentIndex, "filePath"),
+                                 palModel.get(palList.currentIndex).pname])
+        close()
+    }
+
+    // ── Keyboard ───────────────────────────────────────────────
+    Item {
+        id: keys
+        focus: true
+        Keys.onPressed: event => {
+            switch (event.key) {
+            case Qt.Key_Escape: root.close(); break
+            case Qt.Key_Up:     root.row = 0; break
+            case Qt.Key_Down:   root.row = 1; break
+            case Qt.Key_Left:   root.step(-1); break
+            case Qt.Key_Right:  root.step(1); break
+            case Qt.Key_Return:
+            case Qt.Key_Enter:  root.apply(); break
+            default: return
+            }
+            event.accepted = true
+        }
+    }
+
+    // ── Backdrop (click outside = close) ───────────────────────
+    Rectangle {
+        anchors.fill: parent
+        color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, 0.78)
+        MouseArea { anchors.fill: parent; onClicked: root.close() }
+    }
+
+    // ── Content
+    Item {
+        id: content
+        anchors.centerIn: parent
+        width: 864
+        height: 520
+
+        // Row 0 header
+        Text {
+            id: wallHeader
+            y: 0
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: "Wallpaper   ← →"
+            font.family: "Inter"; font.pixelSize: 12; font.weight: Font.DemiBold
+            color: root.row === 0 ? Colors.accent : Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.6)
+            Behavior on color { ColorAnimation { duration: 150 } }
+        }
+
+        // ── Wallpaper carousel ─────────────────────────────────
+        ListView {
+            id: wallList
+            y: 22
+            width: 864
+            height: 360
+            orientation: ListView.Horizontal
+            spacing: 12
+            clip: true
+            interactive: false
+            model: wallModel
+            highlightRangeMode: ListView.StrictlyEnforceRange
+            preferredHighlightBegin: width / 2 - 280
+            preferredHighlightEnd: width / 2 + 280
+            highlightMoveDuration: 220
+
+            delegate: Item {
+                id: card
+                required property int index
+                required property string fileName
+                required property url fileUrl
+                readonly property bool isCur: ListView.isCurrentItem
+
+                width: isCur ? 560 : 64
+                height: 360
+                opacity: isCur ? 1 : 0.55
+                Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                Behavior on opacity { NumberAnimation { duration: 150 } }
+
+                ClippingRectangle {
+                    anchors.fill: parent
+                    radius: 6
+                    color: Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.05)
+                    border.width: 2
+                    border.color: card.isCur ? Colors.accent : "transparent"
+
+                    Image {
+                        anchors.fill: parent
+                        source: card.fileUrl
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        cache: false
+                        sourceSize.width: 1120
+                    }
+
+                    Rectangle {
+                        visible: card.isCur
+                        anchors { left: parent.left; bottom: parent.bottom; margins: 12 }
+                        width: nameText.implicitWidth + 16
+                        height: nameText.implicitHeight + 8
+                        radius: 4
+                        color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, 0.85)
+                        Text {
+                            id: nameText
+                            anchors.centerIn: parent
+                            text: card.fileName
+                            color: Colors.fg
+                            font.family: "Inter"; font.pixelSize: 11
+                        }
+                    }
+
+                    Rectangle {
+                        visible: card.isCur
+                        anchors { right: parent.right; top: parent.top; margins: 12 }
+                        width: countText.implicitWidth + 16
+                        height: countText.implicitHeight + 8
+                        radius: 4
+                        color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, 0.85)
+                        Text {
+                            id: countText
+                            anchors.centerIn: parent
+                            text: (card.index + 1) + " / " + wallModel.count
+                            color: Colors.fg
+                            font.family: "Inter"; font.pixelSize: 11
+                        }
+                    }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: { root.row = 0; if (card.isCur) root.apply(); else wallList.currentIndex = card.index }
+                }
+            }
+
+            // Empty state
+            Text {
+                anchors.centerIn: parent
+                visible: wallModel.status === FolderListModel.Ready && wallModel.count === 0
+                text: "No images in " + root.wallDir
+                color: Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.4)
+                font.family: "Inter"; font.pixelSize: 14
+            }
+        }
+
+        // Row 1 header
+        Text {
+            y: 400
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: "Palette   ← →"
+            font.family: "Inter"; font.pixelSize: 12; font.weight: Font.DemiBold
+            color: root.row === 1 ? Colors.accent : Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.6)
+            Behavior on color { ColorAnimation { duration: 150 } }
+        }
+
+        // ── Palette carousel ───────────────────────────────────
+        ListView {
+            id: palList
+            y: 424
+            width: 864
+            height: 56
+            orientation: ListView.Horizontal
+            spacing: 8
+            clip: true
+            interactive: false
+            model: palModel
+            highlightRangeMode: ListView.StrictlyEnforceRange
+            preferredHighlightBegin: width / 2 - 110
+            preferredHighlightEnd: width / 2 + 110
+            highlightMoveDuration: 200
+
+            delegate: Item {
+                id: pal
+                required property int index
+                required property string pname
+                required property string pbg
+                required property string pacc
+                readonly property bool isCur: ListView.isCurrentItem
+                readonly property int dist: Math.abs(index - palList.currentIndex)
+
+                width: isCur ? 220 : 150
+                height: 56
+                opacity: isCur ? 1 : Math.max(0.3, 1 - dist * 0.25)
+                Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                Behavior on opacity { NumberAnimation { duration: 150 } }
+
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width
+                    height: pal.isCur ? 56 : 44
+                    radius: 4
+                    color: Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, pal.isCur ? 0.10 : 0.05)
+                    border.width: 1
+                    border.color: pal.isCur
+                        ? Qt.rgba(Colors.accent.r, Colors.accent.g, Colors.accent.b, 0.55)
+                        : "transparent"
+                    Behavior on height { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+
+                    Row {
+                        anchors { verticalCenter: parent.verticalCenter; left: parent.left; leftMargin: 12 }
+                        spacing: 10
+
+                        // Diagonal swatch: bg (top-left) / accent (bottom-right)
+                        Canvas {
+                            width: 24; height: 24
+                            property string c1: pal.pbg
+                            property string c2: pal.pacc
+                            onC1Changed: requestPaint()
+                            onC2Changed: requestPaint()
+                            onPaint: {
+                                var ctx = getContext("2d")
+                                ctx.reset()
+                                var w = width, h = height, r = 6
+                                ctx.beginPath()
+                                ctx.moveTo(r, 0)
+                                ctx.arcTo(w, 0, w, h, r)
+                                ctx.arcTo(w, h, 0, h, r)
+                                ctx.arcTo(0, h, 0, 0, r)
+                                ctx.arcTo(0, 0, w, 0, r)
+                                ctx.closePath()
+                                ctx.save()
+                                ctx.clip()
+                                ctx.fillStyle = c1
+                                ctx.fillRect(0, 0, w, h)
+                                ctx.fillStyle = c2
+                                ctx.beginPath()
+                                ctx.moveTo(w, 0); ctx.lineTo(w, h); ctx.lineTo(0, h)
+                                ctx.closePath()
+                                ctx.fill()
+                                ctx.restore()
+                                ctx.strokeStyle = "rgba(205,214,244,0.25)"
+                                ctx.lineWidth = 1
+                                ctx.stroke()
+                            }
+                        }
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: pal.width - 12 - 24 - 10 - 12
+                            text: pal.pname
+                            elide: Text.ElideRight
+                            color: pal.isCur ? Colors.accent : Colors.fg
+                            font.family: "Inter"
+                            font.pixelSize: pal.isCur ? 15 : 13
+                        }
+                    }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: { root.row = 1; if (pal.isCur) root.apply(); else palList.currentIndex = pal.index }
+                }
+            }
+        }
+
+        // Hint bar
+        Text {
+            y: 506
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: "↑↓ switch row   ←→ scroll   ↵ apply   esc close"
+            color: Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.6)
+            font.family: "Inter"; font.pixelSize: 11
+        }
+    }
+}
