@@ -29,6 +29,8 @@ PanelWindow {
 
     // ── State ──────────────────────────────────────────────────
     property int row: 0               // 0 = wallpaper, 1 = palette
+    property string applyError: ""
+    property string pendingWallpaper: ""
 
     anchors { top: true; bottom: true; left: true; right: true }
     exclusiveZone: -1
@@ -64,12 +66,26 @@ PanelWindow {
 
     Process {
         id: palProc
-        command: [root.script, "palettes"]
-        stdout: SplitParser {
-            onRead: line => {
-                var f = line.split("\t")
-                if (f.length < 3) return
-                palModel.append({ pname: f[0], pbg: f[1], pacc: f[2] })
+        command: [root.script, "palettes", "--with-current"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const lines = text.split("\n")
+                const saved = lines.shift()
+                let selected = 0
+                for (const line of lines) {
+                    const fields = line.split("\t")
+                    if (fields.length < 3) continue
+                    if (fields[0] === saved) selected = palModel.count
+                    palModel.append({ pname: fields[0], pbg: fields[1], pacc: fields[2] })
+                }
+                if (palModel.count > 0) {
+                    palList.currentIndex = selected
+                    if (root.visible && root.pendingWallpaper)
+                        root.startThemeApply(root.pendingWallpaper)
+                } else if (root.pendingWallpaper) {
+                    root.pendingWallpaper = ""
+                    root.applyError = "No palettes found in " + root.cfgDir + "/themes"
+                }
             }
         }
         stderr: StdioCollector {
@@ -78,11 +94,26 @@ PanelWindow {
     }
 
     onVisibleChanged: {
+        pendingWallpaper = ""
         if (visible) {
             row = 0
-            palModel.clear()
-            palProc.running = true
+            applyError = ""
+            if (!palProc.running) {
+                palModel.clear()
+                palProc.running = true
+            }
             keys.forceActiveFocus()
+        }
+    }
+
+    Process {
+        id: applyProc
+        stderr: StdioCollector { id: applyStderr }
+        onExited: (code, status) => {
+            if (code === 0 && status === 0)
+                root.close()
+            else
+                root.applyError = applyStderr.text.trim() || "Could not apply wallpaper."
         }
     }
 
@@ -93,11 +124,25 @@ PanelWindow {
         else l.incrementCurrentIndex()
     }
 
-    function apply() {
-        if (wallModel.count === 0 || palModel.count === 0) return
-        Quickshell.execDetached([script, wallModel.get(wallList.currentIndex, "filePath"),
-                                 palModel.get(palList.currentIndex).pname])
-        close()
+    function applySelection() {
+        if (applyProc.running || wallList.currentIndex < 0) return
+        const wallpaper = wallModel.get(wallList.currentIndex, "filePath")
+        if (palModel.count === 0) {
+            if (palProc.running)
+                pendingWallpaper = wallpaper
+            else
+                applyError = "No palettes found in " + cfgDir + "/themes"
+            return
+        }
+        startThemeApply(wallpaper)
+    }
+
+    function startThemeApply(wallpaper) {
+        pendingWallpaper = ""
+        applyError = ""
+        applyProc.command = ["bash", script, wallpaper,
+                             palModel.get(Math.max(0, palList.currentIndex)).pname]
+        applyProc.running = true
     }
 
     // ── Keyboard ───────────────────────────────────────────────
@@ -112,7 +157,7 @@ PanelWindow {
             case Qt.Key_Left:   root.step(-1); break
             case Qt.Key_Right:  root.step(1); break
             case Qt.Key_Return:
-            case Qt.Key_Enter:  root.apply(); break
+            case Qt.Key_Enter:  root.applySelection(); break
             default: return
             }
             event.accepted = true
@@ -225,7 +270,11 @@ PanelWindow {
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: { root.row = 0; if (card.isCur) root.apply(); else wallList.currentIndex = card.index }
+                    onClicked: {
+                        root.row = 0
+                        wallList.currentIndex = card.index
+                        root.applySelection()
+                    }
                 }
             }
 
@@ -345,7 +394,11 @@ PanelWindow {
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: { root.row = 1; if (pal.isCur) root.apply(); else palList.currentIndex = pal.index }
+                    onClicked: {
+                        root.row = 1
+                        palList.currentIndex = pal.index
+                        root.applySelection()
+                    }
                 }
             }
         }
@@ -354,7 +407,12 @@ PanelWindow {
         Text {
             y: 506
             anchors.horizontalCenter: parent.horizontalCenter
-            text: "↑↓ switch row   ←→ scroll   ↵ apply   esc close"
+            width: parent.width
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+            text: applyProc.running ? "Applying wallpaper…" :
+                  root.pendingWallpaper ? "Loading palettes…" :
+                  root.applyError || "↑↓ switch row   ←→ scroll   ↵ apply   esc close"
             color: Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.6)
             font.family: "Inter"; font.pixelSize: 11
         }

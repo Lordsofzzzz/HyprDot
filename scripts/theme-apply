@@ -39,6 +39,7 @@ load_colors() {  # palette-name
     for k in red green yellow blue magenta cyan; do : "${C[bright_$k]:=${C[$k]}}"; done
 
     SEDF=$(mktemp)
+    trap 'rm -f "$SEDF"' EXIT
     for k in "${!C[@]}"; do echo "s|{{ $k }}|${C[$k]}|g" >> "$SEDF"; done
 
     # border gradients are strings, not hex: theme's own, else accent / grey
@@ -52,8 +53,17 @@ load_colors() {  # palette-name
 
 set_wallpaper() {  # file
     [ -f "$1" ] || { echo "no such file: $1" >&2; exit 1; }
-    pgrep -x swww-daemon >/dev/null || { setsid -f swww-daemon >/dev/null 2>&1; sleep 0.5; }
-    swww img "$1" --transition-type "${TRANSITION:-fade}"
+    local attempt
+    command -v awww >/dev/null || { echo "awww is missing from PATH" >&2; return 1; }
+    if ! awww query >/dev/null 2>&1; then
+        command -v awww-daemon >/dev/null || { echo "awww-daemon is missing from PATH" >&2; return 1; }
+        setsid -f awww-daemon </dev/null >/dev/null 2>&1 || return 1
+        for ((attempt = 0; attempt < 20; attempt++)); do
+            awww query >/dev/null 2>&1 && break
+            sleep 0.1
+        done
+    fi
+    awww img "$1" --transition-type "${TRANSITION:-random}"
 }
 
 render() {  # template out
@@ -67,19 +77,27 @@ render_all() {
     render alacritty.toml      "$CFG/alacritty/colors.toml"
     render hyprland-colors.lua "$CFG/hypr/hyprland-colors.lua"
     [ "${NO_RELOAD:-0}" = 1 ] || hyprctl reload >/dev/null 2>&1 || true
-    render quickshell.qml      "$CFG/quickshell/Colors.qml"    # last: reloads the shell
 }
 
 apply() {  # wallpaper palette
     load_colors "$2"
-    set_wallpaper "$1"
+    set_wallpaper "$1" || return 1
     render_all
-    rm -f "$SEDF"
-    mkdir -p "$(dirname "$LAST")"; printf '%s\n%s\n' "$1" "$2" > "$LAST"
+    local colors="$CFG/quickshell/Colors.qml"
+    mkdir -p "$(dirname "$colors")" "$(dirname "$LAST")"
+    sed -f "$SEDF" "$CFG/templates/quickshell.qml" > "$colors.tmp"
+    printf '%s\n%s\n' "$1" "$2" > "$LAST.tmp"
+    mv "$LAST.tmp" "$LAST"
+    mv "$colors.tmp" "$colors"  # publish last: reloads the shell
 }
 
 case "${1:-}" in
     palettes)
+        if [[ ${2:-} == --with-current ]]; then
+            current=""
+            if [[ -r "$LAST" ]]; then current=$(sed -n '2p' "$LAST"); fi
+            printf '%s\n' "$current"
+        fi
         for f in "$THEMES"/*/colors.toml; do
             [ -f "$f" ] || continue
             bg=$(toml_pairs "$f" '#[0-9a-fA-F]{6}' | sed -n 's/^background //p')
@@ -88,12 +106,19 @@ case "${1:-}" in
         done ;;
     restore)
         # first boot: no last choice -> first working theme + first wallpaper, so Quickshell has a Colors.qml
-        if [ -f "$LAST" ]; then { read -r w; read -r p; } < "$LAST"; TRANSITION=none NO_RELOAD=1 apply "$w" "$p"
+        if [ -f "$LAST" ]; then
+            { IFS= read -r wallpaper; IFS= read -r palette; } < "$LAST"
+            TRANSITION=none NO_RELOAD=1 apply "$wallpaper" "$palette"
         elif [ ! -f "$CFG/quickshell/Colors.qml" ]; then
-            w=$(ls "$HOME"/Pictures/Wallpapers/* 2>/dev/null | sed -n 1p)
-            [ -n "$w" ] || exit 0
-            for p in $("$0" palettes | cut -f1); do
-                ( TRANSITION=none NO_RELOAD=1 apply "$w" "$p" ) 2>/dev/null && break
+            for wallpaper in "${HYPRDOT_WALLPAPERS:-$HOME/Pictures/Wallpapers}"/*; do
+                [[ -f "$wallpaper" ]] || continue
+                case "${wallpaper,,}" in *.png|*.jpg|*.jpeg|*.webp) ;; *) continue ;; esac
+                while IFS=$'\t' read -r palette _; do
+                    if TRANSITION=none NO_RELOAD=1 "$0" "$wallpaper" "$palette"; then
+                        exit 0
+                    fi
+                done < <("$0" palettes)
+                exit 1
             done
         fi ;;
     "") sed -n '2,4p' "$0" | sed 's/^# //'; exit 1 ;;

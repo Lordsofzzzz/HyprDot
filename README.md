@@ -25,7 +25,7 @@ Hyprland dotfiles — the repo lives directly at `~/.config`, no symlink manager
 - [Hyprland](https://hyprland.org/) (0.55+ for Lua API) — Wayland compositor
 - [Quickshell](https://quickshell.org/) — Qt-based Wayland shell (bar, launcher, system tray)
 - [Alacritty](https://alacritty.org/) — terminal emulator
-- [swww](https://github.com/LGFae/swww) — wallpaper daemon (renamed `awww` upstream; use whichever your distro ships)
+- `awww` and `awww-daemon` — wallpaper client and daemon
 - [grim](https://sr.ht/~emersion/grim/) + [slurp](https://github.com/emersion/slurp) — screenshots
 - [wpctl](https://github.com/PipeWire/wireplumber) — audio control
 - [brightnessctl](https://github.com/Hummer12007/brightnessctl) — backlight control
@@ -121,7 +121,7 @@ Terminal config. Colors (background, foreground, cursor, ANSI) come from the gen
 
 ### `scripts/`
 
-- `scripts/theme-apply` — `theme-apply <wallpaper> <palette>`, `restore`, `palettes`. Sets wallpaper via swww, renders templates, reloads Hyprland.
+- `scripts/theme-apply` — `theme-apply <wallpaper> <palette>`, `restore`, `palettes`. Sets wallpaper via awww, renders templates, reloads Hyprland.
 - Palettes: `~/.config/themes/<name>/colors.toml`. Drop a community theme folder in there and it shows up in the picker.
 - Wallpapers: `~/Pictures/Wallpapers` (override with `HYPRDOT_WALLPAPERS`).
 
