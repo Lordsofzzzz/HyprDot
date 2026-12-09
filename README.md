@@ -122,7 +122,7 @@ Terminal config. Colors (background, foreground, cursor, ANSI) come from the gen
 
 ### `scripts/`
 
-- `scripts/theme-apply` — `theme-apply <wallpaper> <palette>`, `restore`, `palettes`. Sets wallpaper via awww, renders templates, reloads Hyprland.
+- `scripts/theme-apply` — `theme-apply <wallpaper> <palette>`, `restore`, `palettes`. Coordinates wallpaper selection, palette rendering, and saved state.
 - Palettes: `~/.config/themes/<name>/colors.toml`. Drop a community theme folder in there and it shows up in the picker.
 - Wallpapers: `~/Pictures/Wallpapers` (override with `HYPRDOT_WALLPAPERS`).
 

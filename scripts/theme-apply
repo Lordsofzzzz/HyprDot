@@ -38,8 +38,7 @@ load_colors() {  # palette-name
     : "${C[selection_foreground]:=${C[foreground]}}"
     for k in red green yellow blue magenta cyan; do : "${C[bright_$k]:=${C[$k]}}"; done
 
-    SEDF=$(mktemp)
-    trap 'rm -f "$SEDF"' EXIT
+    SEDF="$stage/substitutions"
     for k in "${!C[@]}"; do
         echo "s|{{ $k }}|${C[$k]}|g" >> "$SEDF"
         echo "s|{{ ${k}_hex }}|${C[$k]#\#}|g" >> "$SEDF"   # no leading '#', for hyprlock rgba()
@@ -54,13 +53,13 @@ load_colors() {  # palette-name
     printf 's|{{ hypr_active_border }}|%s|g\ns|{{ hypr_inactive_border }}|%s|g\n' "${ab//[&|\\]/}" "${ib//[&|\\]/}" >> "$SEDF"
 }
 
-set_wallpaper() {  # file
-    [ -f "$1" ] || { echo "no such file: $1" >&2; exit 1; }
-    local attempt transition_fps
-    command -v awww >/dev/null || { echo "awww is missing from PATH" >&2; return 1; }
+set_wallpaper() {
+    local wallpaper=$1 attempt transition_fps
+    [ -f "$wallpaper" ] || { echo "no such file: $1" >&2; exit 1; }
+    command -v awww >/dev/null || { echo "awww is missing from PATH" >&2; exit 1; }
     if ! awww query >/dev/null 2>&1; then
-        command -v awww-daemon >/dev/null || { echo "awww-daemon is missing from PATH" >&2; return 1; }
-        setsid -f awww-daemon </dev/null >/dev/null 2>&1 || return 1
+        command -v awww-daemon >/dev/null || { echo "awww-daemon is missing from PATH" >&2; exit 1; }
+        setsid -f awww-daemon </dev/null >/dev/null 2>&1 || exit 1
         for ((attempt = 0; attempt < 20; attempt++)); do
             awww query >/dev/null 2>&1 && break
             sleep 0.1
@@ -70,38 +69,56 @@ set_wallpaper() {  # file
         hyprctl monitors -j 2>/dev/null |
             sed -n 's/.*"refreshRate":[[:space:]]*\([0-9]*\).*/\1/p' |
             head -n1
-    )}
+    )} || transition_fps=60
     transition_fps=${transition_fps:-60}
-    awww img "$1" --transition-type "${TRANSITION:-random}" \
+    awww img "$wallpaper" --transition-type "${TRANSITION:-random}" \
         --transition-fps "$transition_fps" \
         --transition-duration "${AWWW_TRANSITION_DURATION:-1.2}"
 }
 
 render() {  # template out
-    mkdir -p "$(dirname "$2")"
-    sed -f "$SEDF" "$CFG/templates/$1" > "$2.tmp" && mv "$2.tmp" "$2"
+    mkdir -p "$stage/$(dirname "$2")" "$(dirname "$CFG/$2")"
+    sed -f "$SEDF" "$CFG/templates/$1" > "$stage/$2"
+    outputs+=("$2")
 }
 
-render_all() {
-    render gtk-colors.css      "$CFG/gtk-3.0/colors.css"
-    render gtk4-colors.css     "$CFG/gtk-4.0/colors.css"
-    render alacritty.toml      "$CFG/alacritty/colors.toml"
-    render hyprland-colors.lua "$CFG/hypr/hyprland-colors.lua"
-    render hyprlock.conf       "$CFG/hypr/hyprlock.conf"
-    [ "${NO_RELOAD:-0}" = 1 ] || hyprctl reload >/dev/null 2>&1 || true
+render_palette() {
+    render gtk-colors.css      "gtk-3.0/colors.css"
+    render gtk4-colors.css     "gtk-4.0/colors.css"
+    render alacritty.toml      "alacritty/colors.toml"
+    render hyprland-colors.lua "hypr/hyprland-colors.lua"
+    render quickshell.qml "quickshell/Colors.qml"
 }
 
 apply() {  # wallpaper palette
+    local -a previous=() outputs=()
+    local output refresh_palette=false
+    if [[ -f "$LAST" ]]; then mapfile -t previous < "$LAST"; fi
+    if [[ ${3:-} == restore || $2 != "${previous[1]:-}" ]]; then refresh_palette=true; fi
+    for output in gtk-{3,4}.0/colors.css alacritty/colors.toml hypr/hyprland-colors.lua quickshell/Colors.qml; do
+        if [[ ! -s "$CFG/$output" ]]; then refresh_palette=true; fi
+    done
+    stage=$(mktemp -d)
+    trap 'rm -rf -- "$stage"' EXIT
     load_colors "$2"
-    set_wallpaper "$1" || return 1
     local wp; wp=$(realpath "$1"); printf 's|{{ wallpaper }}|%s|g\n' "${wp//[&|\\]/\\&}" >> "$SEDF"   # hyprlock background path
-    render_all
-    local colors="$CFG/quickshell/Colors.qml"
-    mkdir -p "$(dirname "$colors")" "$(dirname "$LAST")"
-    sed -f "$SEDF" "$CFG/templates/quickshell.qml" > "$colors.tmp"
+    render hyprlock.conf hypr/hyprlock.conf
+    if "$refresh_palette"; then render_palette; fi
+    mkdir -p "$(dirname "$LAST")"
+    if [[ ${3:-} == restore || $1 != "${previous[0]:-}" ]]; then
+        set_wallpaper "$1" || return 1
+    fi
+    for output in "${outputs[@]}"; do
+        if [[ $output != quickshell/Colors.qml ]]; then
+            mv "$stage/$output" "$CFG/$output"
+        fi
+    done
     printf '%s\n%s\n' "$1" "$2" > "$LAST.tmp"
     mv "$LAST.tmp" "$LAST"
-    mv "$colors.tmp" "$colors"  # publish last: reloads the shell
+    if "$refresh_palette"; then
+        [[ ${NO_RELOAD:-0} == 1 ]] || hyprctl reload >/dev/null 2>&1 || true
+        mv "$stage/quickshell/Colors.qml" "$CFG/quickshell/Colors.qml"
+    fi
 }
 
 case "${1:-}" in
@@ -123,7 +140,7 @@ case "${1:-}" in
         # first boot: no last choice -> first working theme + first wallpaper, so Quickshell has a Colors.qml
         if [ -f "$LAST" ]; then
             { IFS= read -r wallpaper; IFS= read -r palette; } < "$LAST"
-            TRANSITION=none NO_RELOAD=1 apply "$wallpaper" "$palette"
+            TRANSITION=none NO_RELOAD=1 apply "$wallpaper" "$palette" restore
         elif [ ! -f "$CFG/quickshell/Colors.qml" ]; then
             for wallpaper in "${HYPRDOT_WALLPAPERS:-$HOME/Pictures/Wallpapers}"/*; do
                 [[ -f "$wallpaper" ]] || continue
