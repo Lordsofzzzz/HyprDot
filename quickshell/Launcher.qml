@@ -89,14 +89,15 @@ PanelWindow {
     // ── Search ─────────────────────────────────────────────────
     property int currentIndex: 0
     readonly property int maxRows: 6
+    readonly property int rowHeight: 44
 
     function score(name, q) {
         const n = name.toLowerCase()
-        if (n.startsWith(q)) return 100 - n.length
+        if (n.startsWith(q)) return 100
         const w = n.indexOf(" " + q)
-        if (w >= 0) return 80 - w
+        if (w >= 0) return 80
         const i = n.indexOf(q)
-        if (i >= 0) return 60 - i
+        if (i >= 0) return 60
         let p = 0
         for (let c = 0; c < n.length && p < q.length; c++)
             if (n[c] === q[p]) p++
@@ -111,7 +112,8 @@ PanelWindow {
         return apps
             .map(a => ({ app: a, s: Math.max(score(a.name, q), score(a.genericName || "", q) - 10) }))
             .filter(x => x.s >= 0)
-            .sort((x, y) => (y.s - x.s) || x.app.name.localeCompare(y.app.name))
+            .sort((x, y) => (y.s - x.s) || (x.app.name.length - y.app.name.length)
+                              || x.app.name.localeCompare(y.app.name))
             .map(x => x.app)
     }
 
@@ -124,7 +126,7 @@ PanelWindow {
     }
 
     function launch(entry) {
-        if (!entry) return
+        if (!entry || closing) return
         entry.execute()
         root.requestClose()
     }
@@ -153,8 +155,8 @@ PanelWindow {
         // ── Card ───────────────────────────────────────────────
         Rectangle {
             anchors.centerIn: parent
-            width: 380
-            height: col.implicitHeight + 20
+            width: Math.min(480, parent.width - 24)
+            height: col.implicitHeight + 28
             radius: Config.panelRadius
             color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.glassOpacity)
             border.width: 1
@@ -168,14 +170,14 @@ PanelWindow {
                     left: parent.left
                     right: parent.right
                     top: parent.top
-                    margins: 10
+                    margins: 14
                 }
                 spacing: 8
 
                 // ── Search box ─────────────────────────────────
                 Rectangle {
                     Layout.fillWidth: true
-                    implicitHeight: 40
+                    implicitHeight: 50
                     radius: 8
                     color: Config.surface
 
@@ -196,7 +198,7 @@ PanelWindow {
                             id: input
                             Layout.fillWidth: true
                             color: Colors.fg
-                            font.pixelSize: Config.smallFontSize
+                            font.pixelSize: Config.fontSize
                             selectionColor: Colors.accent
                             clip: true
                             cursorDelegate: Rectangle { width: 2; color: Colors.accent }
@@ -231,7 +233,7 @@ PanelWindow {
                 ListView {
                     id: list
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Math.max(1, Math.min(count, root.maxRows)) * 36 - 2
+                    Layout.preferredHeight: Math.max(1, Math.min(count, root.maxRows)) * (root.rowHeight + spacing) - spacing
                     clip: true
                     spacing: 2
                     interactive: count > root.maxRows
@@ -245,7 +247,7 @@ PanelWindow {
                         readonly property bool selected: index === root.currentIndex
 
                         width: ListView.view.width
-                        height: 34
+                        height: root.rowHeight
                         radius: 6
                         color: selected
                                ? Qt.rgba(Colors.accent.r, Colors.accent.g, Colors.accent.b, 0.16)
@@ -259,16 +261,16 @@ PanelWindow {
                             spacing: 12
 
                             Rectangle {
-                                implicitWidth: 24
-                                implicitHeight: 24
+                                implicitWidth: 32
+                                implicitHeight: 32
                                 radius: 6
                                 color: Config.surface
 
                                 Image {
                                     anchors.centerIn: parent
-                                    width: 16
-                                    height: 16
-                                    sourceSize: Qt.size(16, 16)
+                                    width: 24
+                                    height: 24
+                                    sourceSize: Qt.size(24, 24)
                                     smooth: true
                                     source: Quickshell.iconPath(row.modelData.icon, "application-x-executable")
                                 }
@@ -278,7 +280,7 @@ PanelWindow {
                                 Layout.fillWidth: true
                                 text: row.modelData.name
                                 elide: Text.ElideRight
-                                font.pixelSize: Config.smallFontSize
+                                font.pixelSize: Config.fontSize
                                 color: row.selected ? Colors.fg : Colors.dim
                                 Behavior on color { ColorAnimation { duration: 100 } }
                             }
@@ -304,7 +306,7 @@ PanelWindow {
                     visible: list.count === 0
                     Layout.alignment: Qt.AlignHCenter
                     text: "No matches"
-                    font.pixelSize: Config.smallFontSize
+                    font.pixelSize: Config.fontSize
                     color: Colors.dim
                 }
 
