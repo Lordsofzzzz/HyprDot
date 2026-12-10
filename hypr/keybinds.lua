@@ -4,8 +4,6 @@ local mainMod = "SUPER"
 -- Launch terminal
 hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd("alacritty"))
 
--- App launcher
-hl.bind(mainMod .. " + D", hl.dsp.global("quickshell:launcher"))
 hl.bind(mainMod .. " + W", hl.dsp.global("quickshell:wifi"))
 
 -- Lock screen

@@ -20,7 +20,6 @@ ShellRoot {
 
     // Shared: click the clock to toggle the calendar popup
     property bool calendarVisible: false
-    Launcher {}
     Wifi {}
     Osd {}
     NotificationPopup {}

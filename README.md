@@ -23,7 +23,7 @@ Hyprland dotfiles — the repo lives directly at `~/.config`, no symlink manager
 ## Prerequisites
 
 - [Hyprland](https://hyprland.org/) (0.55+ for Lua API) — Wayland compositor
-- [Quickshell](https://quickshell.org/) — Qt-based Wayland shell (bar, launcher, system tray)
+- [Quickshell](https://quickshell.org/) — Qt-based Wayland shell (bar, system tray)
 - [Alacritty](https://alacritty.org/) — terminal emulator
 - `awww` and `awww-daemon` — wallpaper client and daemon
 - [grim](https://sr.ht/~emersion/grim/) + [slurp](https://github.com/emersion/slurp) — screenshots
@@ -44,7 +44,7 @@ git clone git@github.com:Lordsofzzzz/HyprDot.git ~/.config
 
 ```bash
 # Edit configs directly
-vim ~/.config/quickshell/Launcher.qml
+vim ~/.config/quickshell/Bar.qml
 
 # Commit changes
 cd ~/.config
@@ -79,7 +79,6 @@ quickshell/
 ├── Bar.qml                # per-screen panel window (anchored top bar)
 ├── Colors.qml             # generated color singleton
 ├── Config.qml             # hardcoded singleton (spacing, fonts, maxNotifications)
-├── Launcher.qml           # app launcher overlay (SUPER+D)
 ├── PowerMenu.qml          # power overlay — lock/suspend/hibernate/reboot/shutdown (SUPER+L)
 ├── Wifi.qml               # WiFi manager overlay (SUPER+W)
 ├── CalendarPopup.qml      # month grid calendar overlay (ALT+C)
@@ -145,7 +144,6 @@ SUPER is the Windows/Mod4 key.
 |---|---|
 | `SUPER+Return` | Open Alacritty |
 | `SUPER+Q` | Close focused window |
-| `SUPER+D` | Toggle launcher |
 | `SUPER+F` | Toggle fullscreen |
 | `SUPER+E` | Open Nautilus |
 | `SUPER+SHIFT+Q` | Logout |
