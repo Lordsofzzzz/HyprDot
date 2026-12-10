@@ -24,3 +24,11 @@ hl.window_rule({
     move  = "20 monitor_h-120",
     float = true,
 })
+
+-- Frosted launcher: blur the card, ignore the transparent overlay around it
+hl.layer_rule({
+    name         = "launcher-blur",
+    match        = { namespace = "launcher" },
+    blur         = true,
+    ignore_alpha = 0.2,
+})

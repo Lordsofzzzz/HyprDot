@@ -46,6 +46,9 @@ hl.bind("ALT + C", hl.dsp.global("quickshell:calendar"))
 -- Power menu
 hl.bind(mainMod .. " + L", hl.dsp.global("quickshell:powermenu"))
 
+-- App launcher
+hl.bind(mainMod .. " + SPACE", hl.dsp.global("quickshell:launcher"))
+
 -- Wallpaper + palette picker
 hl.bind(mainMod .. " + T", hl.dsp.global("quickshell:wallpaper"))
 

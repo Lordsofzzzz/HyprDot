@@ -32,7 +32,9 @@ PanelWindow {
         }
         height: Config.barHeight
         radius: Config.barRadius
-        color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, 0.92)
+        color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.barOpacity)
+        border.width: 1
+        border.color: Config.glassBorder
 
         RowLayout {
             id: leftSection

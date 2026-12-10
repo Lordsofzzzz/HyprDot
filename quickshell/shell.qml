@@ -32,6 +32,7 @@ ShellRoot {
     }
 
     PowerMenu {}
+    Launcher {}
     WallpaperPicker {}
 
     Variants {
