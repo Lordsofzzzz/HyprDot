@@ -11,37 +11,28 @@ THEMES="$CFG/themes"
 LAST="${XDG_CACHE_HOME:-$HOME/.cache}/hyprdot/state"   # line 1 wallpaper, line 2 palette
 
 declare -A C   # color key -> value, filled by load_colors
-SEDF=""        # sed script made by load_colors
 
-# "key value" lines from a colors.toml, value matching regex $2
-toml_pairs() { sed -nE "s/^([a-z_]+)[[:space:]]*=[[:space:]]*[\"']?($2).*/\1 \2/p" "$1"; }
+# Read hex colors as key-value pairs.
+color_pairs() { sed -nE "s/^([a-z_]+)[[:space:]]*=[[:space:]]*[\"']?(#[0-9a-fA-F]{6}).*/\1 \2/p" "$1"; }
 
 load_colors() {  # palette-name
     local conf="$THEMES/$1/colors.toml" k v
     [[ "$1" =~ ^[A-Za-z0-9_.-]+$ && -f "$conf" ]] || { echo "unknown palette: $1" >&2; exit 1; }
 
     C=()
-    while read -r k v; do C[$k]=$v; done < <(toml_pairs "$conf" '#[0-9a-fA-F]{6}')
+    while read -r k v; do C[$k]=$v; done < <(color_pairs "$conf")
 
-    # required
-    for k in background foreground accent red green yellow blue magenta cyan; do
+    for k in background dark_background lighter_background \
+             foreground dark_foreground bright_foreground muted accent \
+             selection selection_background selection_foreground \
+             red green yellow blue magenta cyan \
+             bright_red bright_green bright_yellow bright_blue bright_magenta bright_cyan; do
         [ -n "${C[$k]:-}" ] || { echo "$1: missing $k" >&2; exit 1; }
     done
-    # optional, with fallbacks
-    : "${C[dark_foreground]:=${C[muted]:-${C[foreground]}}}"
-    : "${C[muted]:=${C[dark_foreground]}}"
-    : "${C[bright_foreground]:=${C[light_foreground]:-${C[foreground]}}}"
-    : "${C[dark_background]:=${C[background]}}"
-    : "${C[lighter_background]:=${C[background]}}"
-    : "${C[selection]:=${C[lighter_background]}}"
-    : "${C[selection_background]:=${C[selection]}}"
-    : "${C[selection_foreground]:=${C[foreground]}}"
-    for k in red green yellow blue magenta cyan; do : "${C[bright_$k]:=${C[$k]}}"; done
 
-    SEDF="$stage/substitutions"
     for k in "${!C[@]}"; do
-        echo "s|{{ $k }}|${C[$k]}|g" >> "$SEDF"
-        echo "s|{{ ${k}_hex }}|${C[$k]#\#}|g" >> "$SEDF"   # no leading '#', for hyprlock rgba()
+        echo "s|{{ $k }}|${C[$k]}|g" >> "$stage/substitutions"
+        echo "s|{{ ${k}_hex }}|${C[$k]#\#}|g" >> "$stage/substitutions"   # no leading '#', for hyprlock rgba()
     done
 
     # border gradients are strings, not hex: theme's own, else accent / grey
@@ -50,7 +41,7 @@ load_colors() {  # palette-name
     ib=$(sed -nE 's/^hyprland_inactive_border[[:space:]]*=[[:space:]]*"(.*)".*/\1/p' "$conf" | head -n1)
     : "${ab:=rgb(${C[accent]#\#})}"
     : "${ib:=rgba(595959aa)}"
-    printf 's|{{ hypr_active_border }}|%s|g\ns|{{ hypr_inactive_border }}|%s|g\n' "${ab//[&|\\]/}" "${ib//[&|\\]/}" >> "$SEDF"
+    printf 's|{{ hypr_active_border }}|%s|g\ns|{{ hypr_inactive_border }}|%s|g\n' "${ab//[&|\\]/}" "${ib//[&|\\]/}" >> "$stage/substitutions"
 }
 
 set_wallpaper() {
@@ -78,7 +69,7 @@ set_wallpaper() {
 
 render() {  # template out
     mkdir -p "$stage/$(dirname "$2")" "$(dirname "$CFG/$2")"
-    sed -f "$SEDF" "$CFG/templates/$1" > "$stage/$2"
+    sed -f "$stage/substitutions" "$CFG/templates/$1" > "$stage/$2"
     outputs+=("$2")
 }
 
@@ -101,7 +92,7 @@ apply() {  # wallpaper palette
     stage=$(mktemp -d)
     trap 'rm -rf -- "$stage"' EXIT
     load_colors "$2"
-    local wp; wp=$(realpath "$1"); printf 's|{{ wallpaper }}|%s|g\n' "${wp//[&|\\]/\\&}" >> "$SEDF"   # hyprlock background path
+    local wp; wp=$(realpath "$1"); printf 's|{{ wallpaper }}|%s|g\n' "${wp//[&|\\]/\\&}" >> "$stage/substitutions"   # hyprlock background path
     render hyprlock.conf hypr/hyprlock.conf
     if "$refresh_palette"; then render_palette; fi
     mkdir -p "$(dirname "$LAST")"
@@ -132,8 +123,13 @@ case "${1:-}" in
         fi
         for f in "$THEMES"/*/colors.toml; do
             [ -f "$f" ] || continue
-            bg=$(toml_pairs "$f" '#[0-9a-fA-F]{6}' | sed -n 's/^background //p')
-            ac=$(toml_pairs "$f" '#[0-9a-fA-F]{6}' | sed -n 's/^accent //p')
+            bg="" ac=""
+            while read -r key value; do
+                case "$key" in
+                    background) bg=$value ;;
+                    accent) ac=$value ;;
+                esac
+            done < <(color_pairs "$f")
             printf '%s\t%s\t%s\n' "$(basename "$(dirname "$f")")" "$bg" "$ac"
         done ;;
     restore)

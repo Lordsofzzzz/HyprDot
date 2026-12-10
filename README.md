@@ -123,7 +123,9 @@ Terminal config. Colors (background, foreground, cursor, ANSI) come from the gen
 ### `scripts/`
 
 - `scripts/theme-apply` — `theme-apply <wallpaper> <palette>`, `restore`, `palettes`. Coordinates wallpaper selection, palette rendering, and saved state.
-- Palettes: `~/.config/themes/<name>/colors.toml`. Drop a community theme folder in there and it shows up in the picker.
+- Palettes live in `~/.config/themes/<name>/colors.toml`. Define all 23 roles as hex colours (for example, `background = "#202020"`). Roles can share a value.
+  - Interface colours: `background`, `dark_background`, `lighter_background`, `foreground`, `dark_foreground`, `bright_foreground`, `muted`, `accent`, `selection`, `selection_background`, `selection_foreground`.
+  - Terminal colours: `red`, `green`, `yellow`, `blue`, `magenta`, `cyan`, plus the `bright_` version of each.
 - Wallpapers: `~/Pictures/Wallpapers` (override with `HYPRDOT_WALLPAPERS`).
 
 ### GTK stylesheets
