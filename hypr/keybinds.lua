@@ -4,8 +4,6 @@ local mainMod = "SUPER"
 -- Launch terminal
 hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd("alacritty"))
 
-hl.bind(mainMod .. " + W", hl.dsp.global("quickshell:wifi"))
-
 -- Lock screen
 hl.bind(mainMod .. " + SHIFT + L", hl.dsp.exec_cmd("hyprlock"))
 
@@ -39,9 +37,6 @@ end
 -- Special workspace (scratchpad)
 hl.bind(mainMod .. " + S",         hl.dsp.workspace.toggle_special("magic"))
 hl.bind(mainMod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }))
-
--- Calendar popup
-hl.bind("ALT + C", hl.dsp.global("quickshell:calendar"))
 
 -- Power menu
 hl.bind(mainMod .. " + L", hl.dsp.global("quickshell:powermenu"))

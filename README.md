@@ -80,14 +80,12 @@ quickshell/
 ├── Colors.qml             # generated color singleton
 ├── Config.qml             # hardcoded singleton (spacing, fonts, maxNotifications)
 ├── PowerMenu.qml          # power overlay — lock/suspend/hibernate/reboot/shutdown (SUPER+L)
-├── Wifi.qml               # WiFi manager overlay (SUPER+W)
-├── CalendarPopup.qml      # month grid calendar overlay (ALT+C)
 ├── services/
 │   └── BrightnessService.qml  # brightness singleton — udev monitor
 └── components/
     ├── Workspaces.qml     # workspace indicators — dynamic visibility
     ├── WindowTitle.qml    # active Hyprland window title
-    ├── ClockWidget.qml    # date/time display — click to open calendar
+    ├── ClockWidget.qml    # date/time display
     ├── AudioWidget.qml    # PipeWire volume icon + percentage
     ├── MicMuteWidget.qml  # mic mute indicator (hidden when unmuted)
     ├── BatteryWidget.qml  # UPower battery with charge thresholds
@@ -147,10 +145,8 @@ SUPER is the Windows/Mod4 key.
 | `SUPER+F` | Toggle fullscreen |
 | `SUPER+E` | Open Nautilus |
 | `SUPER+SHIFT+Q` | Logout |
-| `SUPER+W` | Toggle WiFi panel |
 | `SUPER+L` | Toggle power menu |
 | `SUPER+T` | Wallpaper + palette picker (↑↓ row, ←→ scroll, ↵ apply) |
-| `ALT+C` | Toggle calendar popup |
 | `SUPER+S` | Toggle scratchpad (special workspace "magic") |
 | `SUPER+SHIFT+S` | Move window to scratchpad |
 | `SUPER+V` | Toggle float |

@@ -16,20 +16,8 @@ import "components"
 import "."
 
 ShellRoot {
-    id: root
-
-    // Shared: click the clock to toggle the calendar popup
-    property bool calendarVisible: false
-    Wifi {}
     Osd {}
     NotificationPopup {}
-
-
-    CalendarPopup {
-        visible: root.calendarVisible
-        onRequestToggle: root.calendarVisible = !root.calendarVisible
-        onRequestClose: root.calendarVisible = false
-    }
 
     PowerMenu {}
     Launcher {}
@@ -39,9 +27,6 @@ ShellRoot {
         model: Quickshell.screens
         Bar {
             screen: modelData
-            requestCalendarToggle: function() {
-                root.calendarVisible = !root.calendarVisible
-            }
         }
     }
 }

@@ -4,7 +4,6 @@ import Quickshell
 import "../"
 
 Item {
-    id: clock
     implicitWidth: layout.implicitWidth
     implicitHeight: layout.implicitHeight
 
@@ -47,13 +46,4 @@ Item {
             font.pixelSize: Config.tinyFontSize
         }
     }
-
-    // Click to open calendar
-    MouseArea {
-        anchors.fill: parent
-        cursorShape: Qt.PointingHandCursor
-        onClicked: clock.calendarClicked()
-    }
-
-    signal calendarClicked()
 }

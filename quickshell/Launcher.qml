@@ -309,14 +309,6 @@ PanelWindow {
                     font.pixelSize: Config.fontSize
                     color: Colors.dim
                 }
-
-                // ── Hint line ──────────────────────────────────
-                Text {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: "↑↓ navigate   ↵ launch   esc close"
-                    font.pixelSize: Config.tinyFontSize
-                    color: Colors.dim
-                }
             }
         }
     }

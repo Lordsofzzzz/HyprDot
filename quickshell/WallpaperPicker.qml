@@ -432,7 +432,7 @@ PanelWindow {
             }
         }
 
-        // Hint bar
+        // Apply status
         Text {
             y: 506
             anchors.horizontalCenter: parent.horizontalCenter
@@ -441,7 +441,8 @@ PanelWindow {
             wrapMode: Text.Wrap
             text: applyProc.running ? "Applying wallpaper…" :
                   root.applyPending ? "Loading selection…" :
-                  root.applyError || "↑↓ switch row   ←→ scroll   ↵ apply   esc close"
+                  root.applyError
+            visible: text.length > 0
             color: Colors.dim
             font.family: "Inter"; font.pixelSize: Config.tinyFontSize
         }
