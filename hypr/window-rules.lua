@@ -32,3 +32,11 @@ hl.layer_rule({
     blur         = true,
     ignore_alpha = 0.2,
 })
+
+-- Wallpaper picker: blur the dimmed backdrop (it is a full-screen layer)
+hl.layer_rule({
+    name         = "wallpaper-picker-blur",
+    match        = { namespace = "wallpaper-picker" },
+    blur         = true,
+    ignore_alpha = 0.2,
+})

@@ -1,0 +1,33 @@
+# Ash: neutral dark grey with an ember accent
+
+background           = "#1d1e20"
+dark_background      = "#161719"
+lighter_background   = "#2a2b2e"
+
+foreground           = "#cfd0d2"
+dark_foreground      = "#8f9094"
+bright_foreground    = "#eceded"
+muted                = "#707177"
+
+accent               = "#d19a66"
+
+selection            = "#2f3033"
+selection_background = "#3a3b3f"
+selection_foreground = "#eceded"
+
+red                  = "#d4645f"
+green                = "#8fb573"
+yellow               = "#d9b86c"
+blue                 = "#6f9bd1"
+magenta              = "#b48ead"
+cyan                 = "#6fb3b0"
+
+bright_red           = "#e57f7b"
+bright_green         = "#a8cc8c"
+bright_yellow        = "#ebcb85"
+bright_blue          = "#8db4e6"
+bright_magenta       = "#c9a3c4"
+bright_cyan          = "#8dcbc8"
+
+hyprland_active_border   = "rgb(d19a66) rgb(8f9094) 45deg"
+hyprland_inactive_border = "rgba(3a3b3faa)"

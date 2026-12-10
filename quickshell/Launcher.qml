@@ -177,7 +177,7 @@ PanelWindow {
                     Layout.fillWidth: true
                     implicitHeight: 40
                     radius: 8
-                    color: Qt.rgba(1, 1, 1, 0.06)
+                    color: Config.surface
 
                     RowLayout {
                         anchors.fill: parent
@@ -262,7 +262,7 @@ PanelWindow {
                                 implicitWidth: 24
                                 implicitHeight: 24
                                 radius: 6
-                                color: Qt.rgba(1, 1, 1, 0.06)
+                                color: Config.surface
 
                                 Image {
                                     anchors.centerIn: parent

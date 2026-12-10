@@ -189,7 +189,7 @@ PanelWindow {
     // ── Backdrop (click outside = close) ───────────────────────
     Rectangle {
         anchors.fill: parent
-        color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, 0.78)
+        color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.dimOpacity)
         MouseArea { anchors.fill: parent; onClicked: root.close() }
     }
 
@@ -206,7 +206,7 @@ PanelWindow {
             y: 0
             anchors.horizontalCenter: parent.horizontalCenter
             text: "Wallpaper   ← →"
-            font.family: "Inter"; font.pixelSize: 12; font.weight: Font.DemiBold
+            font.family: "Inter"; font.pixelSize: Config.tinyFontSize; font.weight: Font.DemiBold
             color: root.row === 0 ? Colors.accent : Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.6)
             Behavior on color { ColorAnimation { duration: 150 } }
         }
@@ -242,7 +242,7 @@ PanelWindow {
 
                 ClippingRectangle {
                     anchors.fill: parent
-                    radius: 6
+                    radius: 12
                     color: Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.05)
                     border.width: 2
                     border.color: card.isCur ? Colors.accent : "transparent"
@@ -261,14 +261,16 @@ PanelWindow {
                         anchors { left: parent.left; bottom: parent.bottom; margins: 12 }
                         width: nameText.implicitWidth + 16
                         height: nameText.implicitHeight + 8
-                        radius: 4
-                        color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, 0.85)
+                        radius: 6
+                        color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.glassOpacity)
+                        border.width: 1
+                        border.color: Config.glassBorder
                         Text {
                             id: nameText
                             anchors.centerIn: parent
                             text: card.fileName
                             color: Colors.fg
-                            font.family: "Inter"; font.pixelSize: 11
+                            font.family: "Inter"; font.pixelSize: Config.tinyFontSize
                         }
                     }
 
@@ -277,14 +279,16 @@ PanelWindow {
                         anchors { right: parent.right; top: parent.top; margins: 12 }
                         width: countText.implicitWidth + 16
                         height: countText.implicitHeight + 8
-                        radius: 4
-                        color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, 0.85)
+                        radius: 6
+                        color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.glassOpacity)
+                        border.width: 1
+                        border.color: Config.glassBorder
                         Text {
                             id: countText
                             anchors.centerIn: parent
                             text: (card.index + 1) + " / " + wallModel.count
                             color: Colors.fg
-                            font.family: "Inter"; font.pixelSize: 11
+                            font.family: "Inter"; font.pixelSize: Config.tinyFontSize
                         }
                     }
                 }
@@ -307,7 +311,7 @@ PanelWindow {
                 visible: wallModel.status === FolderListModel.Ready && wallModel.count === 0
                 text: "No images in " + root.wallDir
                 color: Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.4)
-                font.family: "Inter"; font.pixelSize: 14
+                font.family: "Inter"; font.pixelSize: Config.smallFontSize
             }
         }
 
@@ -316,7 +320,7 @@ PanelWindow {
             y: 400
             anchors.horizontalCenter: parent.horizontalCenter
             text: "Palette   ← →"
-            font.family: "Inter"; font.pixelSize: 12; font.weight: Font.DemiBold
+            font.family: "Inter"; font.pixelSize: Config.tinyFontSize; font.weight: Font.DemiBold
             color: root.row === 1 ? Colors.accent : Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.6)
             Behavior on color { ColorAnimation { duration: 150 } }
         }
@@ -356,12 +360,14 @@ PanelWindow {
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width
                     height: pal.isCur ? 56 : 44
-                    radius: 4
-                    color: Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, pal.isCur ? 0.10 : 0.05)
+                    radius: 8
+                    color: pal.isCur
+                        ? Qt.rgba(Colors.accent.r, Colors.accent.g, Colors.accent.b, 0.16)
+                        : Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.glassOpacity)
                     border.width: 1
                     border.color: pal.isCur
                         ? Qt.rgba(Colors.accent.r, Colors.accent.g, Colors.accent.b, 0.55)
-                        : "transparent"
+                        : Config.glassBorder
                     Behavior on height { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
 
                     Row {
@@ -409,7 +415,7 @@ PanelWindow {
                             elide: Text.ElideRight
                             color: pal.isCur ? Colors.accent : Colors.fg
                             font.family: "Inter"
-                            font.pixelSize: pal.isCur ? 15 : 13
+                            font.pixelSize: pal.isCur ? Config.fontSize : Config.smallFontSize
                         }
                     }
                 }
@@ -436,8 +442,8 @@ PanelWindow {
             text: applyProc.running ? "Applying wallpaper…" :
                   root.applyPending ? "Loading selection…" :
                   root.applyError || "↑↓ switch row   ←→ scroll   ↵ apply   esc close"
-            color: Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.6)
-            font.family: "Inter"; font.pixelSize: 11
+            color: Colors.dim
+            font.family: "Inter"; font.pixelSize: Config.tinyFontSize
         }
     }
 }

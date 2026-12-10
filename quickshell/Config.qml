@@ -12,7 +12,9 @@ Singleton {
     readonly property real barOpacity: 0.9
     readonly property int panelRadius: 16
     readonly property real glassOpacity: 0.6
-    readonly property color glassBorder: Qt.rgba(1, 1, 1, 0.12)
+    readonly property real dimOpacity: 0.5
+    readonly property color glassBorder: Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.12)
+    readonly property color surface: Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.06)
 
     readonly property int spacing: 8
     readonly property int tightSpacing: 4
