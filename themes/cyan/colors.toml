@@ -1,0 +1,33 @@
+# Deep blue-gray with an ice-cyan accent
+
+background           = "#101a21"
+dark_background      = "#0b131a"
+lighter_background   = "#1c2b34"
+
+foreground           = "#d5e5eb"
+dark_foreground      = "#99b1bf"
+bright_foreground    = "#effbff"
+muted                = "#718892"
+
+accent               = "#62dff4"
+
+selection            = "#213744"
+selection_background = "#2b4756"
+selection_foreground = "#effbff"
+
+red                  = "#ee838e"
+green                = "#86cda5"
+yellow               = "#e0c382"
+blue                 = "#84b6f2"
+magenta              = "#c1a4e5"
+cyan                 = "#67d2e7"
+
+bright_red           = "#ffa2ac"
+bright_green         = "#a5e7be"
+bright_yellow        = "#f9dda0"
+bright_blue          = "#a3ccff"
+bright_magenta       = "#dcc1fa"
+bright_cyan          = "#9aeafa"
+
+hyprland_active_border   = "rgb(62dff4) rgb(429cbc) 45deg"
+hyprland_inactive_border = "rgba(2b4756aa)"

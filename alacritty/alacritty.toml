@@ -3,3 +3,6 @@ import = ["~/.config/alacritty/colors.toml"]
 
 [window]
 opacity = 0.9
+
+[font.normal]
+family = "JetBrainsMono Nerd Font Mono"

@@ -23,4 +23,6 @@ nwg-look/
 # OpenCode config
 opencode/
 
-/themes/
+/themes/*
+!/themes/cyan/
+!/themes/turquoise/
