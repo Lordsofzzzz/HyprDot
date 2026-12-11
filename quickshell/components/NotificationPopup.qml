@@ -6,6 +6,7 @@ import Quickshell.Services.Notifications
 import QtQuick
 import QtQuick.Layouts
 import "../"
+import "../services"
 
 Scope {
     id: root
@@ -13,6 +14,18 @@ Scope {
     property list<var> notifications: []
     property bool doNotDisturb: false
     readonly property int count: notifications.length
+
+    // History shown in the calendar panel (survives toast expiry)
+    property list<var> history: []
+    property int _hid: 0
+
+    function clearHistory(): void {
+        root.history = [];
+    }
+
+    function removeHistory(hid): void {
+        root.history = root.history.filter(function(h) { return h.hid !== hid; });
+    }
 
     function _remove(notifData): void {
         root.notifications = root.notifications.filter(function(n) {
@@ -39,6 +52,10 @@ Scope {
             root.dismissAll();
         }
 
+        function clear_history(): void {
+            root.clearHistory();
+        }
+
         function dnd_toggle(): void {
             root.doNotDisturb = !root.doNotDisturb;
         }
@@ -62,6 +79,17 @@ Scope {
                 && !notification.body && !notification.image) return;
 
             notification.tracked = true;
+
+            root._hid += 1;
+            root.history = [{
+                hid: root._hid,
+                summary: notification.summary || "",
+                body: notification.body || "",
+                appName: notification.appName || "",
+                appIcon: notification.appIcon || "",
+                urgency: notification.urgency,
+                ts: Date.now()
+            }, ...root.history].slice(0, 30);
 
             const idStr = notification.id || -1;
             if (idStr !== -1) {
@@ -208,7 +236,9 @@ Scope {
             required property var modelData
             screen: modelData
 
-            visible: root.notifications.length > 0
+            // Toasts sit centered under the clock, like the calendar panel.
+            // While that panel is open they hide: new items show in its list.
+            visible: root.notifications.length > 0 && !Panels.calendarOpen
             focusable: false
             color: "transparent"
 
@@ -217,18 +247,17 @@ Scope {
             WlrLayershell.namespace: "quickshell-notifications"
             exclusionMode: ExclusionMode.Ignore
 
-            anchors { top: true; right: true }
+            anchors { top: true }
 
             margins {
-                top:   44
-                right: 10
+                top: Config.barHeight + Config.barOuterMargin + 8
             }
 
             readonly property int maxH: notifWindow.screen.height - margins.top - 16
 
-            implicitWidth: 360
+            implicitWidth: 340
             implicitHeight: root.notifications.length > 0
-                ? Math.min(notifColumn.implicitHeight + 16, maxH)
+                ? Math.min(notifColumn.implicitHeight, maxH)
                 : 0
 
             Item {
@@ -238,274 +267,212 @@ Scope {
                 Column {
                     id: notifColumn
                     anchors.top: parent.top
-                    anchors.right: parent.right
-                    anchors.topMargin: 8
+                    anchors.horizontalCenter: parent.horizontalCenter
                     width: parent.width
                     spacing: 8
 
-                Repeater {
-                    model: ScriptModel {
-                        values: root.notifications
-                        objectProp: "notifId"
-                    }
-
-                    Rectangle {
-                        id: notifCard
-                        required property var modelData
-                        clip: true
-
-                        width: 360
-                        height: cardContent.childrenRect.height + 28 + progressTrack.height
-
-                        radius: 6
-                        color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, 0.92)
-
-                        border.width: 1
-                        border.color: notifCard.modelData.urgency === NotificationUrgency.Critical
-                                      ? Colors.urgent
-                                      : notifCard.modelData.urgency === NotificationUrgency.Low
-                                        ? Qt.rgba(Colors.dim.r, Colors.dim.g, Colors.dim.b, 0.25)
-                                        : Qt.rgba(Colors.accent.r, Colors.accent.g, Colors.accent.b, 0.35)
-
-                        HoverHandler {
-                            onHoveredChanged: {
-                                notifCard.modelData.hovered = hovered
-                                if (hovered) progressAnim.pause()
-                                else progressAnim.resume()
-                            }
+                    Repeater {
+                        model: ScriptModel {
+                            values: root.notifications
+                            objectProp: "notifId"
                         }
 
-                        NumberAnimation on opacity {
-                            running: notifCard.modelData.closingFade
-                            to: 0
-                            duration: 180
-                            easing.type: Easing.OutCubic
-                        }
+                        Rectangle {
+                            id: notifCard
+                            required property var modelData
+                            readonly property bool critical:
+                                modelData.urgency === NotificationUrgency.Critical
 
-                        Column {
-                            id: cardContent
-                            anchors.top: parent.top
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.margins: 14
-                            spacing: 6
+                            width: 340
+                            height: cardContent.childrenRect.height + 28
+                            radius: Config.panelRadius
+                            color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.glassOpacity)
+                            border.width: 1
+                            border.color: notifCard.critical ? Colors.urgent : Config.glassBorder
 
-                            // Header row: icon · appname · close
-                            RowLayout {
-                                id: headerRow
-                                width: parent.width
-                                spacing: 7
-
-                                // App icon — real icon or nerd font fallback
-                                Item {
-                                    Layout.preferredWidth: 18
-                                    Layout.preferredHeight: 18
-                                    Layout.alignment: Qt.AlignVCenter
-
-                                    IconImage {
-                                        anchors.fill: parent
-                                        source: Quickshell.iconPath(notifCard.modelData.appIcon, true)
-                                        visible: notifCard.modelData.appIcon !== ""
-                                    }
-
-                                    Text {
-                                        anchors.centerIn: parent
-                                        visible: notifCard.modelData.appIcon === ""
-                                        text: {
-                                            const name = notifCard.modelData.appName.toLowerCase();
-                                            if (notifCard.modelData.urgency === NotificationUrgency.Critical) return "\uE4E0";
-                                            if (name.includes("discord"))  return "\uE61A";
-                                            if (name.includes("firefox"))  return "\uE0F4";
-                                            if (name.includes("chrome"))   return "\uE0F4";
-                                            if (name.includes("telegram")) return "\uE398";
-                                            if (name.includes("spotify"))  return "\uE66E";
-                                            if (name.includes("terminal") || name.includes("kitty")) return "\uE548";
-                                            return "\uE0CE";
-                                        }
-                                        color: notifCard.modelData.urgency === NotificationUrgency.Critical
-                                               ? Colors.urgent : Colors.accent
-                                        font.pixelSize: 14
-                                        font.family: "Phosphor-Fill"
-                                    }
-                                }
-
-                                // App name
-                                Text {
-                                    text: (notifCard.modelData.appName || "notification").toLowerCase()
-                                    color: Colors.dim
-                                    font.pixelSize: 11
-                                    font.family: "Inter"
-                                    Layout.alignment: Qt.AlignVCenter
-                                    elide: Text.ElideRight
-                                    Layout.fillWidth: true
-                                }
-
-                                // Close button
-                                Rectangle {
-                                    width: 22
-                                    height: 22
-                                    radius: 4
-                                    color: closeArea.containsMouse
-                                           ? Qt.rgba(Colors.urgent.r, Colors.urgent.g, Colors.urgent.b, 0.15)
-                                           : "transparent"
-                                    Layout.alignment: Qt.AlignTop
-
-                                    Behavior on color { ColorAnimation { duration: 100 } }
-
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: "\uE4F6"
-                                        color: closeArea.containsMouse ? Colors.urgent : Colors.dim
-                                        font.pixelSize: 13
-                                        font.family: "Phosphor-Fill"
-
-                                        Behavior on color { ColorAnimation { duration: 100 } }
-                                    }
-
-                                    MouseArea {
-                                        id: closeArea
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: notifCard.modelData.dismiss()
-                                    }
-                                }
+                            HoverHandler {
+                                onHoveredChanged: notifCard.modelData.hovered = hovered
                             }
 
-                            // Summary
-                            Text {
-                                width: parent.width
-                                height: notifCard.modelData.summary !== "" ? implicitHeight : 0
-                                visible: notifCard.modelData.summary !== ""
-                                text: notifCard.modelData.summary
-                                color: notifCard.modelData.urgency === NotificationUrgency.Critical
-                                       ? Colors.urgent : Colors.fg
-                                font.pixelSize: 13
-                                font.family: "Inter"
-                                font.bold: true
-                                wrapMode: Text.Wrap
+                            NumberAnimation on opacity {
+                                running: notifCard.modelData.closingFade
+                                to: 0
+                                duration: 180
+                                easing.type: Easing.OutCubic
                             }
 
-                            // Body
-                            Text {
-                                width: parent.width
-                                height: notifCard.modelData.body !== "" ? implicitHeight : 0
-                                visible: notifCard.modelData.body !== ""
-                                text: notifCard.modelData.body
-                                color: Colors.dim
-                                font.pixelSize: 12
-                                font.family: "Inter"
-                                wrapMode: Text.Wrap
-                                maximumLineCount: 4
-                                elide: Text.ElideRight
-                                textFormat: Text.PlainText
-                            }
-
-                            // Thumbnail
-                            Rectangle {
-                                width: 44
-                                height: notifCard.modelData.image !== "" ? 44 : 0
-                                visible: notifCard.modelData.image !== ""
-                                radius: 4
-                                color: Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.06)
-
-                                Image {
-                                    anchors.fill: parent
-                                    source: notifCard.modelData.image
-                                    fillMode: Image.PreserveAspectCrop
-                                    sourceSize.width: 44
-                                    sourceSize.height: 44
+                            Column {
+                                id: cardContent
+                                anchors {
+                                    top: parent.top
+                                    left: parent.left
+                                    right: parent.right
+                                    margins: 14
                                 }
-                            }
-
-                            // Action buttons
-                            RowLayout {
-                                width: parent.width
                                 spacing: 6
-                                visible: notifCard.modelData.actions.length > 0
 
-                                Repeater {
-                                    model: notifCard.modelData.actions
+                                // Header: icon tile · app name · close
+                                RowLayout {
+                                    id: headerRow
+                                    width: parent.width
+                                    spacing: 8
 
                                     Rectangle {
-                                        id: actionBtn
-                                        required property var modelData
+                                        Layout.preferredWidth: 22
+                                        Layout.preferredHeight: 22
+                                        Layout.alignment: Qt.AlignVCenter
+                                        radius: 6
+                                        color: notifCard.critical
+                                               ? Qt.rgba(Colors.urgent.r, Colors.urgent.g, Colors.urgent.b, 0.16)
+                                               : Config.surface
 
-                                        Layout.preferredHeight: 26
-                                        Layout.preferredWidth: actionLabel.implicitWidth + 20
-                                        radius: 4
+                                        NotifIcon {
+                                            anchors.centerIn: parent
+                                            iconSize: 14
+                                            appIcon: notifCard.modelData.appIcon
+                                            appName: notifCard.modelData.appName
+                                            urgency: notifCard.modelData.urgency
+                                        }
+                                    }
 
-                                        color: actionArea.containsMouse
-                                               ? Qt.rgba(Colors.accent.r, Colors.accent.g, Colors.accent.b, 0.18)
-                                               : Qt.rgba(Colors.accent.r, Colors.accent.g, Colors.accent.b, 0.08)
-                                        border.width: 1
-                                        border.color: Qt.rgba(Colors.accent.r, Colors.accent.g, Colors.accent.b, 0.25)
+                                    Text {
+                                        Layout.fillWidth: true
+                                        Layout.alignment: Qt.AlignVCenter
+                                        text: (notifCard.modelData.appName || "notification").toLowerCase()
+                                        color: Colors.dim
+                                        font.pixelSize: Config.tinyFontSize
+                                        elide: Text.ElideRight
+                                    }
 
+                                    Rectangle {
+                                        Layout.preferredWidth: 22
+                                        Layout.preferredHeight: 22
+                                        Layout.alignment: Qt.AlignTop
+                                        radius: 6
+                                        color: closeArea.containsMouse
+                                               ? Qt.rgba(Colors.urgent.r, Colors.urgent.g, Colors.urgent.b, 0.15)
+                                               : "transparent"
                                         Behavior on color { ColorAnimation { duration: 100 } }
 
                                         Text {
-                                            id: actionLabel
                                             anchors.centerIn: parent
-                                            text: actionBtn.modelData.text || ""
-                                            color: Colors.accent
-                                            font.pixelSize: 11
-                                            font.family: "Inter"
+                                            text: "\uE4F6"
+                                            color: closeArea.containsMouse ? Colors.urgent : Colors.dim
+                                            font.pixelSize: 13
+                                            font.family: "Phosphor-Fill"
+                                            Behavior on color { ColorAnimation { duration: 100 } }
                                         }
 
                                         MouseArea {
-                                            id: actionArea
+                                            id: closeArea
                                             anchors.fill: parent
                                             hoverEnabled: true
                                             cursorShape: Qt.PointingHandCursor
-                                            onClicked: notifCard.modelData.invokeAction(actionBtn.modelData.identifier)
+                                            onClicked: notifCard.modelData.dismiss()
+                                        }
+                                    }
+                                }
+
+                                // Summary
+                                Text {
+                                    width: parent.width
+                                    height: notifCard.modelData.summary !== "" ? implicitHeight : 0
+                                    visible: notifCard.modelData.summary !== ""
+                                    text: notifCard.modelData.summary
+                                    color: notifCard.critical ? Colors.urgent : Colors.fg
+                                    font.pixelSize: Config.smallFontSize
+                                    font.weight: Font.Medium
+                                    wrapMode: Text.Wrap
+                                }
+
+                                // Body
+                                Text {
+                                    width: parent.width
+                                    height: notifCard.modelData.body !== "" ? implicitHeight : 0
+                                    visible: notifCard.modelData.body !== ""
+                                    text: notifCard.modelData.body
+                                    color: Colors.dim
+                                    font.pixelSize: Config.tinyFontSize
+                                    wrapMode: Text.Wrap
+                                    maximumLineCount: 4
+                                    elide: Text.ElideRight
+                                    textFormat: Text.PlainText
+                                }
+
+                                // Thumbnail
+                                Rectangle {
+                                    width: 44
+                                    height: notifCard.modelData.image !== "" ? 44 : 0
+                                    visible: notifCard.modelData.image !== ""
+                                    radius: 8
+                                    color: Config.surface
+
+                                    Image {
+                                        anchors.fill: parent
+                                        source: notifCard.modelData.image
+                                        fillMode: Image.PreserveAspectCrop
+                                        sourceSize.width: 44
+                                        sourceSize.height: 44
+                                    }
+                                }
+
+                                // Action buttons
+                                RowLayout {
+                                    width: parent.width
+                                    spacing: 6
+                                    visible: notifCard.modelData.actions.length > 0
+
+                                    Repeater {
+                                        model: notifCard.modelData.actions
+
+                                        Rectangle {
+                                            id: actionBtn
+                                            required property var modelData
+                                            required property int index
+
+                                            Layout.preferredHeight: 26
+                                            Layout.preferredWidth: actionLabel.implicitWidth + 24
+                                            radius: 8
+
+                                            color: actionArea.containsMouse
+                                                   ? Qt.rgba(Colors.accent.r, Colors.accent.g, Colors.accent.b, 0.26)
+                                                   : (actionBtn.index === 0
+                                                      ? Qt.rgba(Colors.accent.r, Colors.accent.g, Colors.accent.b, 0.16)
+                                                      : Config.surface)
+                                            Behavior on color { ColorAnimation { duration: 100 } }
+
+                                            Text {
+                                                id: actionLabel
+                                                anchors.centerIn: parent
+                                                text: actionBtn.modelData.text || ""
+                                                color: Colors.accent
+                                                font.pixelSize: Config.tinyFontSize
+                                            }
+
+                                            MouseArea {
+                                                id: actionArea
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: notifCard.modelData.invokeAction(actionBtn.modelData.identifier)
+                                            }
                                         }
                                     }
                                 }
                             }
-                        }
 
-                        // Progress bar — flush to card bottom, outside cardContent padding
-                        Rectangle {
-                            id: progressTrack
-                            anchors.bottom: parent.bottom
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            height: 2
-                            color: Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.06)
-                            visible: notifCard.modelData.urgency !== NotificationUrgency.Critical
-
-                            Rectangle {
-                                id: progressBar
-                                anchors.left: parent.left
-                                anchors.top: parent.top
-                                anchors.bottom: parent.bottom
-                                width: parent.width
-                                color: Colors.accent
-                                opacity: 0.5
-
-                                NumberAnimation on width {
-                                    id: progressAnim
-                                    running: notifCard.modelData.urgency !== NotificationUrgency.Critical
-                                    from: parent.width
-                                    to: 0
-                                    duration: (notifCard.modelData.expireTimeout > 0
-                                               ? notifCard.modelData.expireTimeout : 5.0) * 1000
-                                }
+                            // Click anywhere on the card body to dismiss
+                            MouseArea {
+                                anchors.fill: parent
+                                anchors.topMargin: cardContent.anchors.margins + headerRow.implicitHeight
+                                z: -1
+                                onClicked: notifCard.modelData.dismiss()
+                                cursorShape: Qt.PointingHandCursor
                             }
-                        }
-
-                        // Click anywhere on card body to dismiss
-                        MouseArea {
-                            anchors.fill: parent
-                            anchors.topMargin: cardContent.anchors.margins + headerRow.implicitHeight
-                            z: -1
-                            onClicked: notifCard.modelData.dismiss()
-                            cursorShape: Qt.PointingHandCursor
                         }
                     }
                 }
             }
         }
     }
-  }
 }

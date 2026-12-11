@@ -17,8 +17,9 @@ import "."
 
 ShellRoot {
     Osd {}
-    NotificationPopup {}
+    NotificationPopup { id: notifs }
 
+    CalendarPanel { notifs: notifs }
     PowerMenu {}
     Launcher {}
     WallpaperPicker {}

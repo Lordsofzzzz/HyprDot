@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import "../"
+import "../services"
 
 Item {
     implicitWidth: layout.implicitWidth
@@ -45,5 +46,12 @@ Item {
             font.family: "Inter"
             font.pixelSize: Config.tinyFontSize
         }
+    }
+
+    // Click opens the calendar + notifications panel
+    MouseArea {
+        anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
+        onClicked: Panels.toggleCalendar()
     }
 }

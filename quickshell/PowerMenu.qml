@@ -95,7 +95,7 @@ PanelWindow {
             target: root
             property: "contentItem.opacity"
             to: 0
-            duration: 150
+            duration: Config.animationDuration
         }
         ScriptAction {
             script: {
@@ -198,11 +198,11 @@ PanelWindow {
         // ── Card ──────────────────────────────────────────────
         Rectangle {
             anchors.centerIn: parent
-            width: contentRow.width + 60
-            height: contentRow.height + 60
-            radius: 12
-            color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, 0.95)
-            border.color: Colors.accent
+            width: contentRow.width + 24
+            height: contentRow.height + 24
+            radius: Config.panelRadius
+            color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.glassOpacity)
+            border.color: Config.glassBorder
             border.width: 1
 
             MouseArea {
@@ -218,7 +218,7 @@ PanelWindow {
                 RowLayout {
                     id: contentRow
                     Layout.alignment: Qt.AlignHCenter
-                    spacing: 12
+                    spacing: 8
 
                     Repeater {
                         id: powerRepeater
@@ -252,7 +252,7 @@ PanelWindow {
     }
 
     // ── PowerButton inline component ──────────────────────────────
-    component PowerButton: Rectangle {
+    component PowerButton: Item {
         id: btn
         required property string label
         required property string icon
@@ -263,42 +263,36 @@ PanelWindow {
         signal clicked()
         function doClick() { btn.clicked() }
 
-        implicitWidth: 72
-        implicitHeight: 80
-        radius: 14
+        implicitWidth: 88
+        implicitHeight: 88
 
         readonly property bool _active: mouse.containsMouse || isSelected
 
-        color: isConfirmTarget
-               ? Qt.rgba(Colors.urgent.r, Colors.urgent.g, Colors.urgent.b, 0.2)
-               : (_active
-                   ? (isDanger
-                       ? Qt.rgba(Colors.urgent.r, Colors.urgent.g, Colors.urgent.b, 0.12)
-                       : Qt.rgba(Colors.accent.r, Colors.accent.g, Colors.accent.b, 0.12))
-                   : "transparent")
-
-        Behavior on color { ColorAnimation { duration: 100 } }
-
-        // Focus ring when selected via keyboard
         Rectangle {
             anchors.fill: parent
-            radius: 14
-            color: "transparent"
-            border.width: isConfirmTarget ? 3 : (isSelected ? 2 : 0)
-            border.color: isConfirmTarget ? Colors.urgent : (isDanger ? Qt.rgba(Colors.urgent.r, Colors.urgent.g, Colors.urgent.b, 0.5)
-                                   : Qt.rgba(Colors.accent.r, Colors.accent.g, Colors.accent.b, 0.5))
-            visible: isSelected
+            anchors.margins: 4
+            radius: 12
+            color: btn.isConfirmTarget
+                   ? Qt.rgba(Colors.urgent.r, Colors.urgent.g, Colors.urgent.b, 0.2)
+                   : (btn._active
+                       ? (btn.isDanger
+                           ? Qt.rgba(Colors.urgent.r, Colors.urgent.g, Colors.urgent.b, 0.16)
+                           : Qt.rgba(Colors.accent.r, Colors.accent.g, Colors.accent.b, 0.16))
+                       : "transparent")
+            border.width: btn.isConfirmTarget ? 1 : 0
+            border.color: Colors.urgent
+            Behavior on color { ColorAnimation { duration: 100 } }
         }
 
         ColumnLayout {
             anchors.centerIn: parent
-            spacing: 6
+            spacing: 10
 
             Text {
                 Layout.alignment: Qt.AlignHCenter
                 text: btn.icon
                 font.family: "Phosphor-Fill"
-                font.pixelSize: 22
+                font.pixelSize: 26
                 color: _active
                        ? (btn.isDanger ? Colors.urgent : Colors.accent)
                        : Colors.dim
@@ -308,12 +302,10 @@ PanelWindow {
             Text {
                 Layout.alignment: Qt.AlignHCenter
                 text: btn.isConfirmTarget ? "Confirm?" : btn.label
-                font.pixelSize: 11
-                font.family: "monospace"
+                font.pixelSize: Config.tinyFontSize
                 font.bold: btn.isConfirmTarget
-                color: _active
-                       ? (btn.isDanger ? Colors.urgent : Colors.accent)
-                       : Colors.dim
+                color: btn.isConfirmTarget ? Colors.urgent
+                       : (_active ? Colors.fg : Colors.dim)
                 Behavior on color { ColorAnimation { duration: 100 } }
             }
         }

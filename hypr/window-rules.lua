@@ -40,3 +40,26 @@ hl.layer_rule({
     blur         = true,
     ignore_alpha = 0.2,
 })
+
+-- Power menu: frosted card, ignore the transparent overlay around it
+hl.layer_rule({
+    name         = "powermenu-blur",
+    match        = { namespace = "powermenu" },
+    blur         = true,
+    ignore_alpha = 0.2,
+})
+
+-- Calendar panel and notification toasts: frosted cards
+hl.layer_rule({
+    name         = "calendar-panel-blur",
+    match        = { namespace = "calendar-panel" },
+    blur         = true,
+    ignore_alpha = 0.2,
+})
+
+hl.layer_rule({
+    name         = "notifications-blur",
+    match        = { namespace = "quickshell-notifications" },
+    blur         = true,
+    ignore_alpha = 0.2,
+})

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Wayland
 import Quickshell.Hyprland
 import Quickshell.Bluetooth
 import Quickshell.Networking
@@ -17,6 +18,7 @@ PanelWindow {
     implicitHeight: Config.barHeight + Config.barOuterMargin
     exclusiveZone: Config.barHeight + Config.barOuterMargin
     color: "transparent"
+    WlrLayershell.namespace: "quickshell-bar"
 
     Rectangle {
         id: barBg
