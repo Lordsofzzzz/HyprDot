@@ -1,0 +1,34 @@
+# Mono: black and white, greys only
+
+background           = "#0a0a0a"
+dark_background      = "#000000"
+lighter_background   = "#1c1c1c"
+
+foreground           = "#d0d0d0"
+dark_foreground      = "#8c8c8c"
+bright_foreground    = "#ffffff"
+muted                = "#666666"
+
+accent               = "#ffffff"
+
+selection            = "#1f1f1f"
+selection_background = "#3a3a3a"
+selection_foreground = "#ffffff"
+
+# No hues: ANSI colors are told apart by lightness only.
+red                  = "#f0f0f0"
+green                = "#a6a6a6"
+yellow               = "#d6d6d6"
+blue                 = "#8a8a8a"
+magenta              = "#b8b8b8"
+cyan                 = "#969696"
+
+bright_red           = "#ffffff"
+bright_green         = "#c4c4c4"
+bright_yellow        = "#ebebeb"
+bright_blue          = "#a8a8a8"
+bright_magenta       = "#d0d0d0"
+bright_cyan          = "#b4b4b4"
+
+hyprland_active_border   = "rgb(ffffff) rgb(808080) 45deg"
+hyprland_inactive_border = "rgba(3a3a3aaa)"

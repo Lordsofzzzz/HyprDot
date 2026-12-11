@@ -271,7 +271,7 @@ PanelWindow {
         Rectangle {
             anchors.fill: parent
             anchors.margins: 4
-            radius: 6
+            radius: Config.softRadius
             color: btn.isConfirmTarget
                    ? Qt.rgba(Colors.urgent.r, Colors.urgent.g, Colors.urgent.b, 0.2)
                    : (btn._active

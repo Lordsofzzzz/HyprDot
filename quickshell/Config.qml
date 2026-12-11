@@ -11,6 +11,7 @@ Singleton {
     readonly property real barOpacity: 0.78
 
     readonly property int panelRadius: 16
+    readonly property int softRadius: 2     // small accents: calendar today marker, power menu highlight
     readonly property int squareRadius: 0   // calendar panel + toasts (set 2 for a hint of softness)
     readonly property real glassOpacity: 0.6
     readonly property real denseGlassOpacity: 0.78

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 import Quickshell.Services.Pipewire
 import "../"
 import "../services"
@@ -85,45 +86,44 @@ Scope {
             margins.bottom: 56
             exclusiveZone: 0
             implicitWidth:  260
-            implicitHeight: 40
+            implicitHeight: 44
             color: "transparent"
             mask: Region {}
+            WlrLayershell.namespace: "quickshell-osd"
 
             Rectangle {
-                id: pillRect
                 anchors.fill: parent
-                radius: height / 2
-                color:  Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, 0.92)
-                border.width: 0
+                radius: Config.squareRadius
+                color:  Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.denseGlassOpacity)
+                border.width: 1
+                border.color: Config.glassBorder
 
                 RowLayout {
                     anchors {
                         fill:        parent
-                        leftMargin:  16
-                        rightMargin: 16
+                        leftMargin:  14
+                        rightMargin: 14
                     }
-                    spacing: 10
+                    spacing: 12
 
                     Text {
                         text:             root.osdIcon
                         font.family:      "Phosphor-Fill"
                         font.pixelSize:   18
-                        color:            Colors.accent
+                        color:            root.osdProgress > 0 ? Colors.accent : Colors.dim
                         verticalAlignment: Text.AlignVCenter
                     }
 
                     Rectangle {
                         Layout.fillWidth: true
-                        height:  4
-                        radius:  2
-                        border.width: 0
+                        height: 4
+                        radius: Config.squareRadius
                         color: Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.12)
 
                         Rectangle {
                             width:  parent.width * Math.min(Math.max(root.osdProgress, 0), 1)
                             height: parent.height
                             radius: parent.radius
-                            border.width: 0
                             color: Colors.accent
 
                             Behavior on width {
@@ -137,10 +137,9 @@ Scope {
 
                     Text {
                         text:              root.osdLabel
-                        font.family:       "Inter"
-                        font.pixelSize:    14
+                        font.pixelSize:    Config.smallFontSize
                         color:             Colors.dim
-                        Layout.minimumWidth: 34
+                        Layout.minimumWidth: 48
                         horizontalAlignment: Text.AlignRight
                         verticalAlignment:   Text.AlignVCenter
                     }

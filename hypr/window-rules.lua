@@ -70,3 +70,11 @@ hl.layer_rule({
     blur         = true,
     ignore_alpha = 0.2,
 })
+
+-- OSD: frosted card, ignore the transparent area around it
+hl.layer_rule({
+    name         = "osd-blur",
+    match        = { namespace = "quickshell-osd" },
+    blur         = true,
+    ignore_alpha = 0.2,
+})

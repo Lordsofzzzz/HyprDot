@@ -260,7 +260,7 @@ PanelWindow {
                             required property var modelData
                             width: root.cellWidth
                             height: 30
-                            radius: 6
+                            radius: Config.softRadius
                             color: modelData.today
                                    ? Qt.rgba(Colors.accent.r, Colors.accent.g, Colors.accent.b, 0.16)
                                    : "transparent"
