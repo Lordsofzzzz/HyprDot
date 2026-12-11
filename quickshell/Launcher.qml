@@ -157,8 +157,8 @@ PanelWindow {
             anchors.centerIn: parent
             width: Math.min(480, parent.width - 24)
             height: col.implicitHeight + 28
-            radius: Config.panelRadius
-            color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.glassOpacity)
+            radius: Config.squareRadius
+            color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.denseGlassOpacity)
             border.width: 1
             border.color: Config.glassBorder
 
@@ -178,7 +178,7 @@ PanelWindow {
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: 50
-                    radius: 8
+                    radius: Config.squareRadius
                     color: Config.surface
 
                     RowLayout {
@@ -248,7 +248,7 @@ PanelWindow {
 
                         width: ListView.view.width
                         height: root.rowHeight
-                        radius: 6
+                        radius: Config.squareRadius
                         color: selected
                                ? Qt.rgba(Colors.accent.r, Colors.accent.g, Colors.accent.b, 0.16)
                                : "transparent"
@@ -263,7 +263,7 @@ PanelWindow {
                             Rectangle {
                                 implicitWidth: 32
                                 implicitHeight: 32
-                                radius: 6
+                                radius: Config.squareRadius
                                 color: Config.surface
 
                                 Image {

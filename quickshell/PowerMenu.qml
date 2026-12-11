@@ -200,8 +200,8 @@ PanelWindow {
             anchors.centerIn: parent
             width: contentRow.width + 24
             height: contentRow.height + 24
-            radius: Config.panelRadius
-            color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.glassOpacity)
+            radius: Config.squareRadius
+            color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.denseGlassOpacity)
             border.color: Config.glassBorder
             border.width: 1
 
@@ -271,7 +271,7 @@ PanelWindow {
         Rectangle {
             anchors.fill: parent
             anchors.margins: 4
-            radius: 12
+            radius: 6
             color: btn.isConfirmTarget
                    ? Qt.rgba(Colors.urgent.r, Colors.urgent.g, Colors.urgent.b, 0.2)
                    : (btn._active

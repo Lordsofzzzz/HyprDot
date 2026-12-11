@@ -242,7 +242,7 @@ PanelWindow {
 
                 ClippingRectangle {
                     anchors.fill: parent
-                    radius: 12
+                    radius: Config.squareRadius
                     color: Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.05)
                     border.width: 2
                     border.color: card.isCur ? Colors.accent : "transparent"
@@ -261,8 +261,8 @@ PanelWindow {
                         anchors { left: parent.left; bottom: parent.bottom; margins: 12 }
                         width: nameText.implicitWidth + 16
                         height: nameText.implicitHeight + 8
-                        radius: 6
-                        color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.glassOpacity)
+                        radius: Config.squareRadius
+                        color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.denseGlassOpacity)
                         border.width: 1
                         border.color: Config.glassBorder
                         Text {
@@ -279,8 +279,8 @@ PanelWindow {
                         anchors { right: parent.right; top: parent.top; margins: 12 }
                         width: countText.implicitWidth + 16
                         height: countText.implicitHeight + 8
-                        radius: 6
-                        color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.glassOpacity)
+                        radius: Config.squareRadius
+                        color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.denseGlassOpacity)
                         border.width: 1
                         border.color: Config.glassBorder
                         Text {
@@ -360,10 +360,10 @@ PanelWindow {
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width
                     height: pal.isCur ? 56 : 44
-                    radius: 8
+                    radius: Config.squareRadius
                     color: pal.isCur
                         ? Qt.rgba(Colors.accent.r, Colors.accent.g, Colors.accent.b, 0.16)
-                        : Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.glassOpacity)
+                        : Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.denseGlassOpacity)
                     border.width: 1
                     border.color: pal.isCur
                         ? Qt.rgba(Colors.accent.r, Colors.accent.g, Colors.accent.b, 0.55)

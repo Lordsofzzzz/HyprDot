@@ -178,8 +178,8 @@ PanelWindow {
             y: Config.barHeight + Config.barOuterMargin + 8
             width: 340
             height: col.implicitHeight + 28
-            radius: Config.panelRadius
-            color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.glassOpacity)
+            radius: Config.squareRadius
+            color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.denseGlassOpacity)
             border.width: 1
             border.color: Config.glassBorder
 
@@ -260,7 +260,7 @@ PanelWindow {
                             required property var modelData
                             width: root.cellWidth
                             height: 30
-                            radius: 8
+                            radius: 6
                             color: modelData.today
                                    ? Qt.rgba(Colors.accent.r, Colors.accent.g, Colors.accent.b, 0.16)
                                    : "transparent"
@@ -340,7 +340,7 @@ PanelWindow {
 
                         width: ListView.view.width
                         height: 56
-                        radius: 10
+                        radius: Config.squareRadius
                         color: Config.surface
 
                         RowLayout {
@@ -352,7 +352,7 @@ PanelWindow {
                             Rectangle {
                                 implicitWidth: 28
                                 implicitHeight: 28
-                                radius: 8
+                                radius: Config.squareRadius
                                 color: item.critical
                                        ? Qt.rgba(Colors.urgent.r, Colors.urgent.g, Colors.urgent.b, 0.16)
                                        : Config.surface

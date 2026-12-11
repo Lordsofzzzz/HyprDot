@@ -5,13 +5,15 @@ import Quickshell
 
 Singleton {
     readonly property int barHeight: 28
-    readonly property int barRadius: 6
-    readonly property int barOuterMargin: 8
+    readonly property int barRadius: 0
+    readonly property int barOuterMargin: 0
     readonly property int barInnerMargin: 8
-    readonly property real barOpacity: 0.9
+    readonly property real barOpacity: 0.78
 
     readonly property int panelRadius: 16
+    readonly property int squareRadius: 0   // calendar panel + toasts (set 2 for a hint of softness)
     readonly property real glassOpacity: 0.6
+    readonly property real denseGlassOpacity: 0.78
     readonly property real dimOpacity: 0.5
     readonly property color glassBorder: Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.12)
     readonly property color surface: Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.06)

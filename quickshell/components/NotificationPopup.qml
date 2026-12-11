@@ -285,8 +285,8 @@ Scope {
 
                             width: 340
                             height: cardContent.childrenRect.height + 28
-                            radius: Config.panelRadius
-                            color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.glassOpacity)
+                            radius: Config.squareRadius
+                            color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.denseGlassOpacity)
                             border.width: 1
                             border.color: notifCard.critical ? Colors.urgent : Config.glassBorder
 
@@ -321,7 +321,7 @@ Scope {
                                         Layout.preferredWidth: 22
                                         Layout.preferredHeight: 22
                                         Layout.alignment: Qt.AlignVCenter
-                                        radius: 6
+                                        radius: Config.squareRadius
                                         color: notifCard.critical
                                                ? Qt.rgba(Colors.urgent.r, Colors.urgent.g, Colors.urgent.b, 0.16)
                                                : Config.surface
@@ -348,7 +348,7 @@ Scope {
                                         Layout.preferredWidth: 22
                                         Layout.preferredHeight: 22
                                         Layout.alignment: Qt.AlignTop
-                                        radius: 6
+                                        radius: Config.squareRadius
                                         color: closeArea.containsMouse
                                                ? Qt.rgba(Colors.urgent.r, Colors.urgent.g, Colors.urgent.b, 0.15)
                                                : "transparent"
@@ -404,7 +404,7 @@ Scope {
                                     width: 44
                                     height: notifCard.modelData.image !== "" ? 44 : 0
                                     visible: notifCard.modelData.image !== ""
-                                    radius: 8
+                                    radius: Config.squareRadius
                                     color: Config.surface
 
                                     Image {
@@ -432,7 +432,7 @@ Scope {
 
                                             Layout.preferredHeight: 26
                                             Layout.preferredWidth: actionLabel.implicitWidth + 24
-                                            radius: 8
+                                            radius: Config.squareRadius
 
                                             color: actionArea.containsMouse
                                                    ? Qt.rgba(Colors.accent.r, Colors.accent.g, Colors.accent.b, 0.26)

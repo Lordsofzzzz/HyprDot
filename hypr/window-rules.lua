@@ -25,6 +25,13 @@ hl.window_rule({
     float = true,
 })
 
+hl.layer_rule({
+    name         = "bar-blur",
+    match        = { namespace = "quickshell-bar" },
+    blur         = true,
+    ignore_alpha = 0.2,
+})
+
 -- Frosted launcher: blur the card, ignore the transparent overlay around it
 hl.layer_rule({
     name         = "launcher-blur",
