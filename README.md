@@ -40,6 +40,17 @@ Clone into `~/.config`:
 git clone git@github.com:Lordsofzzzz/HyprDot.git ~/.config
 ```
 
+On first login, open a terminal and choose a wallpaper and palette manually.
+List the available palettes, then supply your own image path and palette name.
+
+```bash
+~/.config/scripts/theme-apply palettes
+~/.config/scripts/theme-apply "/path/to/wallpaper.png" palette-name
+```
+
+The first successful selection generates the theme files and starts Quickshell
+in Hyprland. Later logins restore your saved selection. Use SUPER+T to change it.
+
 ## Workflow
 
 ```bash
@@ -135,8 +146,6 @@ Both `gtk-3.0/gtk.css` and `gtk-4.0/gtk.css` import their generated `colors.css`
 
 
 ---
-
-Keep the existing generated color files until `theme-apply` is available. Quickshell requires `Colors.qml` to start.
 
 ## Keybinds
 

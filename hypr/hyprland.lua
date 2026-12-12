@@ -10,4 +10,9 @@ require("window-rules")
 
 -- Load generated border colors at startup and on reload.
 local config = os.getenv("XDG_CONFIG_HOME") or os.getenv("HOME") .. "/.config"
-dofile(config .. "/hypr/hyprland-colors.lua")
+local colors = config .. "/hypr/hyprland-colors.lua"
+local file = io.open(colors, "r")
+if file then
+    file:close()
+    dofile(colors)
+end
