@@ -1,7 +1,9 @@
 # Deep green-gray with a sea-green accent
 
+mode                 = "dark"
+icon_theme           = "kora"
+
 background           = "#101e1c"
-dark_background      = "#0a1514"
 lighter_background   = "#1c302c"
 
 foreground           = "#d5e8e1"

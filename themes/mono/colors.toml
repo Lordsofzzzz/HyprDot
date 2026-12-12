@@ -1,7 +1,9 @@
 # Mono: black and white, greys only
 
+mode                 = "dark"
+icon_theme           = "kora"
+
 background           = "#0a0a0a"
-dark_background      = "#000000"
 lighter_background   = "#1c1c1c"
 
 foreground           = "#d0d0d0"

@@ -1,7 +1,9 @@
 # Deep blue-gray with an ice-cyan accent
 
+mode                 = "dark"
+icon_theme           = "kora"
+
 background           = "#101a21"
-dark_background      = "#0b131a"
 lighter_background   = "#1c2b34"
 
 foreground           = "#d5e5eb"

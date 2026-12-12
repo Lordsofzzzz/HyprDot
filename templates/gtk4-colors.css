@@ -4,12 +4,12 @@
     --accent-bg-color: {{ accent }};
     --accent-fg-color: {{ background }};
 
-    --window-bg-color: {{ dark_background }};
+    --window-bg-color: {{ background }};
     --window-fg-color: {{ foreground }};
     --headerbar-bg-color: var(--window-bg-color);
     --headerbar-fg-color: var(--window-fg-color);
     --headerbar-backdrop-color: var(--window-bg-color);
-    --popover-bg-color: var(--window-bg-color);
+    --popover-bg-color: {{ lighter_background }};
     --popover-fg-color: var(--window-fg-color);
 
     --view-bg-color: {{ background }};

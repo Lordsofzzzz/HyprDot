@@ -120,10 +120,14 @@ Terminal config. Colors (background, foreground, cursor, ANSI) come from the gen
 ### `scripts/`
 
 - `scripts/theme-apply` — `theme-apply <wallpaper> <palette>`, `restore`, `palettes`. Coordinates wallpaper selection, palette rendering, and saved state.
-- Palettes live in `~/.config/themes/<name>/colors.toml`. Define all 23 roles as hex colours (for example, `background = "#202020"`). Roles can share a value.
-  - Interface colours: `background`, `dark_background`, `lighter_background`, `foreground`, `dark_foreground`, `bright_foreground`, `muted`, `accent`, `selection`, `selection_background`, `selection_foreground`.
+- Palettes live in `~/.config/themes/<name>/colors.toml`. Define all 22 roles as hex colours (for example, `background = "#202020"`). Roles can share a value.
+  - Interface colours: `background`, `lighter_background`, `foreground`, `dark_foreground`, `bright_foreground`, `muted`, `accent`, `selection`, `selection_background`, `selection_foreground`.
   - Terminal colours: `red`, `green`, `yellow`, `blue`, `magenta`, `cyan`, plus the `bright_` version of each.
 - Wallpapers: `~/Pictures/Wallpapers` (override with `HYPRDOT_WALLPAPERS`).
+
+### Dark mode and icons
+
+Dark or light comes from each palette: set `mode = "dark"` or `"light"` in `themes/<name>/colors.toml`, and `theme-apply` writes it to dconf. The icon theme works the same way: set `icon_theme = "kora"` in the palette. On NixOS this needs `programs.dconf.enable = true`, the `kora-icon-theme` package, and `xdg-desktop-portal-gtk`. Restart Nautilus (`nautilus -q`) after the first login.
 
 ### GTK stylesheets
 
@@ -146,6 +150,7 @@ SUPER is the Windows/Mod4 key.
 | `SUPER+E` | Open Nautilus |
 | `SUPER+SHIFT+Q` | Logout |
 | `SUPER+L` | Toggle power menu |
+| `SUPER+SHIFT+L` | Lock screen |
 | `SUPER+T` | Wallpaper + palette picker (↑↓ row, ←→ scroll, ↵ apply) |
 | `SUPER+S` | Toggle scratchpad (special workspace "magic") |
 | `SUPER+SHIFT+S` | Move window to scratchpad |

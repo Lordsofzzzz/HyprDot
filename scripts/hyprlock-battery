@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# hyprlock-battery <low_hex> <ok_hex>   prints pango markup: nerd-font battery glyph + percent. No charging bolt.
-low="${1:-ff3b4d}"; ok="${2:-ffffff}"
+# hyprlock-battery <low_hex> <dim_hex> <ok_hex>   prints pango markup: nerd-font battery glyph + percent. No charging bolt.
+low="${1:-ff3b4d}"; dim="${2:-999999}"; ok="${3:-ffffff}"
 bat=$(ls -d /sys/class/power_supply/BAT* 2>/dev/null | head -n1)
 [ -n "$bat" ] || exit 0   # desktop: show nothing
 p=$(<"$bat/capacity")
 icons=($'\U000F008E' $'\U000F007A' $'\U000F007B' $'\U000F007C' $'\U000F007D' $'\U000F007E' $'\U000F007F' $'\U000F0080' $'\U000F0081' $'\U000F0082' $'\U000F0079')
 i=$(( (p + 5) / 10 )); (( i > 10 )) && i=10
-c="$ok"; (( p <= 20 )) && c="$low"
+c="$ok"; (( p < 30 )) && c="$dim"; (( p < 15 )) && c="$low"
 printf '<span foreground="#%s">%s</span>  %s%%' "$c" "${icons[i]}" "$p"

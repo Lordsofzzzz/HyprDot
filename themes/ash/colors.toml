@@ -1,7 +1,9 @@
 # Ash: neutral dark grey with an ember accent
 
+mode                 = "dark"
+icon_theme           = "kora"
+
 background           = "#1d1e20"
-dark_background      = "#161719"
 lighter_background   = "#2a2b2e"
 
 foreground           = "#cfd0d2"
