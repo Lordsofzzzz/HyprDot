@@ -13,13 +13,15 @@ import Quickshell.Services.Notifications
 import Quickshell.Wayland
 import Quickshell.Widgets
 import "components"
+import "services"
 import "."
 
 ShellRoot {
     Osd {}
-    NotificationPopup { id: notifs }
+    NotificationService { id: notificationService }
+    NotificationPopup { notifications: notificationService }
 
-    CalendarPanel { notifs: notifs }
+    CalendarPanel { notifs: notificationService }
     PowerMenu {}
     Launcher {}
     WallpaperPicker {}

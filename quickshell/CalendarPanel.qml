@@ -2,7 +2,6 @@
 // Frosted card under the bar clock: month grid on top, notification
 // history below. Opens from a clock click or ALT+C.
 // ← → change month · Esc or click outside closes.
-// Needs `notifs` (the NotificationPopup instance) for the history list.
 
 import QtQuick
 import QtQuick.Layouts
@@ -17,7 +16,7 @@ import "components"
 PanelWindow {
     id: root
 
-    property var notifs: null
+    required property NotificationService notifs
 
     // ── Interface (same contract as PowerMenu) ─────────────────
     visible: false
@@ -305,7 +304,7 @@ PanelWindow {
                             anchors.fill: parent
                             anchors.margins: -4
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: if (root.notifs) root.notifs.clearHistory()
+                            onClicked: root.notifs.clearHistory()
                         }
                     }
                 }
@@ -328,10 +327,7 @@ PanelWindow {
                     clip: true
                     spacing: 6
                     interactive: contentHeight > height
-                    model: ScriptModel {
-                        values: root.notifs ? root.notifs.history : []
-                        objectProp: "hid"
-                    }
+                    model: root.notifs.history
 
                     delegate: Rectangle {
                         id: item
@@ -398,7 +394,7 @@ PanelWindow {
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: if (root.notifs) root.notifs.removeHistory(item.modelData.hid)
+                            onClicked: root.notifs.removeHistory(item.modelData.notifId)
                         }
                     }
                 }

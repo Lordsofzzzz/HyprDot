@@ -92,7 +92,8 @@ quickshell/
 ├── Config.qml             # hardcoded singleton (spacing, fonts, maxNotifications)
 ├── PowerMenu.qml          # power overlay — lock/suspend/hibernate/reboot/shutdown (SUPER+L)
 ├── services/
-│   └── BrightnessService.qml  # brightness singleton — udev monitor
+│   ├── BrightnessService.qml  # brightness singleton — udev monitor
+│   └── NotificationService.qml # notification tracking, history and Do Not Disturb
 └── components/
     ├── Workspaces.qml     # workspace indicators — dynamic visibility
     ├── WindowTitle.qml    # active Hyprland window title
@@ -104,7 +105,7 @@ quickshell/
     ├── BluetoothWidget.qml# adapter state icon (on/connected/off)
     ├── NetworkWidget.qml  # Wi-Fi / ethernet status icon
     ├── Osd.qml            # on-screen display for volume, mic, brightness
-    └── NotificationPopup.qml # notification manager with DND (per-screen)
+    └── NotificationPopup.qml # per-screen notification toasts
 ```
 
 Color values are exposed via a generated singleton `Colors.qml`. The OSD is triggered automatically via Pipewire (`VolumeChanged`, `MutedChanged`) for volume/mute/mic, and via `BrightnessService.changed` (udev monitor) for brightness.
