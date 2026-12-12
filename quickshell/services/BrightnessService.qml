@@ -12,10 +12,22 @@ Singleton {
 
     signal changed(int newPct)
 
-    function set(value) {
-        var clamped = Math.max(0, Math.min(100, value))
-        setProc.command = ["brightnessctl", "set", clamped + "%"]
-        setProc.running = true
+    property int pendingSteps: 0
+    property bool writing: false
+
+    function adjust(steps) {
+        pendingSteps += steps
+        applyPending()
+    }
+
+    function applyPending() {
+        if (writing || pendingSteps === 0) return
+        // Match the Hyprland brightness keys and combine steps received during a write.
+        const amount = Math.min(100, Math.abs(pendingSteps) * 2)
+        const direction = pendingSteps > 0 ? "+" : "-"
+        pendingSteps = 0
+        writing = true
+        setProc.exec(["brightnessctl", "-e4", "-n2", "set", amount + "%" + direction])
     }
 
     Process {
@@ -49,6 +61,10 @@ Singleton {
 
     Process {
         id: setProc
+        onExited: {
+            root.writing = false
+            Qt.callLater(root.applyPending)
+        }
     }
 
     Component.onCompleted: reader.running = true

@@ -9,19 +9,6 @@ Item {
     implicitWidth: label.implicitWidth
     implicitHeight: label.implicitHeight
 
-    property int _pendingDelta: 0
-
-    Timer {
-        id: debounceTimer
-        interval: 80
-        onTriggered: {
-            if (_pendingDelta !== 0) {
-                BrightnessService.set(BrightnessService.pct + _pendingDelta)
-                _pendingDelta = 0
-            }
-        }
-    }
-
     Text {
         id: label
         font.family: "Phosphor-Fill"
@@ -39,8 +26,8 @@ Item {
         anchors.fill: parent
         acceptedButtons: Qt.NoButton
         onWheel: function(wheel) {
-            _pendingDelta += wheel.angleDelta.y > 0 ? 5 : -5
-            debounceTimer.restart()
+            if (wheel.angleDelta.y !== 0)
+                BrightnessService.adjust(wheel.angleDelta.y > 0 ? 1 : -1)
         }
     }
 }
