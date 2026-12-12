@@ -1,6 +1,6 @@
 // ── Power Menu overlay ─────────────────────────────────────────────
 // Full-screen transparent overlay with a centered power-option card.
-// Keyboard-driven: ← → to navigate, ↵ to select, Esc to dismiss.
+// Arrow keys navigate, Enter selects, and Escape dismisses.
 
 import QtQuick
 import QtQuick.Layouts
@@ -36,6 +36,7 @@ PanelWindow {
     function close() {
         if (!visible && !closing) return
         if (closing) return
+        confirming = false
         closing = true
         closeAnim.start()
     }
@@ -108,30 +109,22 @@ PanelWindow {
     // ── Keyboard navigation state ──────────────────────────────
     property int currentIndex: 0
     property bool confirming: false
-    property string pendingAction: ""
+    onCurrentIndexChanged: confirming = false
 
-    function activateCurrent() {
-        var btn = powerRepeater.itemAt(currentIndex)
-        if (btn) btn.doClick()
+    function move(delta) {
+        currentIndex = (currentIndex + delta + actions.count) % actions.count
     }
 
-    function executeAction(action) {
-        var deadly = ["reboot", "shutdown", "logout"]
-        if (deadly.indexOf(action) >= 0) {
-            if (!confirming) {
-                confirming = true
-                pendingAction = action
-                return
-            }
-            if (action !== pendingAction) {
-                confirming = false
-                pendingAction = ""
-                return
-            }
-            confirming = false
-            pendingAction = ""
+    function activate(index) {
+        if (closing || !visible) return
+        currentIndex = index
+        const action = actions.get(index)
+        if (action.dangerous && !confirming) {
+            confirming = true
+            return
         }
-        switch (action) {
+        confirming = false
+        switch (action.btnAction) {
             case "lock":     root.run("hyprlock"); break
             case "suspend":  root.run("systemctl suspend"); break
             case "hibernate":root.run("systemctl hibernate"); break
@@ -148,36 +141,19 @@ PanelWindow {
         Keys.onEscapePressed: {
             if (root.confirming) {
                 root.confirming = false
-                root.pendingAction = ""
             } else {
                 root.requestClose()
             }
         }
-        Keys.onLeftPressed: {
-            root.confirming = false
-            root.pendingAction = ""
-            var last = powerRepeater.count - 1
-            root.currentIndex = root.currentIndex > 0 ? root.currentIndex - 1 : last
-        }
-        Keys.onRightPressed: {
-            root.confirming = false
-            root.pendingAction = ""
-            var last = powerRepeater.count - 1
-            root.currentIndex = root.currentIndex < last ? root.currentIndex + 1 : 0
-        }
-        Keys.onReturnPressed: root.activateCurrent()
-        Keys.onSpacePressed: root.activateCurrent()
-        Keys.onTabPressed: {
-            root.confirming = false
-            root.pendingAction = ""
-            root.currentIndex = (root.currentIndex + 1) % powerRepeater.count
-        }
-        Keys.onBacktabPressed: {
-            root.confirming = false
-            root.pendingAction = ""
-            var last = powerRepeater.count - 1
-            root.currentIndex = root.currentIndex > 0 ? root.currentIndex - 1 : last
-        }
+        Keys.onLeftPressed: root.move(-1)
+        Keys.onRightPressed: root.move(1)
+        Keys.onUpPressed: root.move(-1)
+        Keys.onDownPressed: root.move(1)
+        Keys.onReturnPressed: event => { if (!event.isAutoRepeat) root.activate(root.currentIndex) }
+        Keys.onEnterPressed: event => { if (!event.isAutoRepeat) root.activate(root.currentIndex) }
+        Keys.onSpacePressed: event => { if (!event.isAutoRepeat) root.activate(root.currentIndex) }
+        Keys.onTabPressed: root.move(1)
+        Keys.onBacktabPressed: root.move(-1)
     }
 
     onVisibleChanged: {
@@ -185,7 +161,6 @@ PanelWindow {
             contentItem.opacity = 1
             currentIndex = 0
             confirming = false
-            pendingAction = ""
             focusCatcher.forceActiveFocus()
         }
     }
@@ -221,8 +196,8 @@ PanelWindow {
                     spacing: 8
 
                     Repeater {
-                        id: powerRepeater
                         model: ListModel {
+                            id: actions
                             ListElement { btnIcon: "\uE2FA"; btnLabel: "Lock";     btnAction: "lock";     dangerous: false }
                             ListElement { btnIcon: "\uE330"; btnLabel: "Suspend";  btnAction: "suspend";  dangerous: false }
                             ListElement { btnIcon: "\uE5AA"; btnLabel: "Hibernate";btnAction: "hibernate";dangerous: false }
@@ -234,7 +209,6 @@ PanelWindow {
                         delegate: PowerButton {
                             required property string btnIcon
                             required property string btnLabel
-                            required property string btnAction
                             required property bool dangerous
                             required property int index
 
@@ -242,8 +216,9 @@ PanelWindow {
                             label: btnLabel
                             isDanger: dangerous
                             isSelected: root.currentIndex === index
-                            isConfirmTarget: root.confirming && root.pendingAction === btnAction
-                            onClicked: root.executeAction(btnAction)
+                            isConfirmTarget: isSelected && root.confirming
+                            onHovered: root.currentIndex = index
+                            onClicked: root.activate(index)
                         }
                     }
                 }
@@ -261,12 +236,10 @@ PanelWindow {
         property bool isConfirmTarget: false
 
         signal clicked()
-        function doClick() { btn.clicked() }
+        signal hovered()
 
         implicitWidth: 88
         implicitHeight: 88
-
-        readonly property bool _active: mouse.containsMouse || isSelected
 
         Rectangle {
             anchors.fill: parent
@@ -274,7 +247,7 @@ PanelWindow {
             radius: Config.softRadius
             color: btn.isConfirmTarget
                    ? Qt.rgba(Colors.urgent.r, Colors.urgent.g, Colors.urgent.b, 0.2)
-                   : (btn._active
+                   : (btn.isSelected
                        ? (btn.isDanger
                            ? Qt.rgba(Colors.urgent.r, Colors.urgent.g, Colors.urgent.b, 0.16)
                            : Qt.rgba(Colors.accent.r, Colors.accent.g, Colors.accent.b, 0.16))
@@ -293,7 +266,7 @@ PanelWindow {
                 text: btn.icon
                 font.family: "Phosphor-Fill"
                 font.pixelSize: 26
-                color: _active
+                color: btn.isSelected
                        ? (btn.isDanger ? Colors.urgent : Colors.accent)
                        : Colors.dim
                 Behavior on color { ColorAnimation { duration: 100 } }
@@ -305,16 +278,16 @@ PanelWindow {
                 font.pixelSize: Config.tinyFontSize
                 font.bold: btn.isConfirmTarget
                 color: btn.isConfirmTarget ? Colors.urgent
-                       : (_active ? Colors.fg : Colors.dim)
+                       : (btn.isSelected ? Colors.fg : Colors.dim)
                 Behavior on color { ColorAnimation { duration: 100 } }
             }
         }
 
         MouseArea {
-            id: mouse
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
+            onEntered: btn.hovered()
             onClicked: btn.clicked()
         }
     }
