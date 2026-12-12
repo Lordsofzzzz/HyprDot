@@ -24,5 +24,6 @@ nwg-look/
 opencode/
 
 /themes/*
+!/themes/README.md
 !/themes/cyan/
 !/themes/turquoise/
