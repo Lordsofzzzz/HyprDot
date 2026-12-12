@@ -113,10 +113,13 @@ PanelWindow {
         id: applyProc
         stderr: StdioCollector { id: applyStderr }
         onExited: (code, status) => {
-            if (code === 0 && status === 0)
-                root.close()
+            const message = applyStderr.text.trim()
+            if (code !== 0 || status !== 0)
+                root.applyError = message || "Could not apply wallpaper."
+            else if (message.includes("Warning:"))
+                root.applyError = message
             else
-                root.applyError = applyStderr.text.trim() || "Could not apply wallpaper."
+                root.close()
         }
     }
 
