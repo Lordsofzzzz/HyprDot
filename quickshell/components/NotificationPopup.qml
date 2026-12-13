@@ -53,7 +53,7 @@ Scope {
                     anchors.top: parent.top
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: parent.width
-                    spacing: 8
+                    spacing: Config.spacing
 
                     Repeater {
                         model: ScriptModel {
@@ -67,22 +67,21 @@ Scope {
                             readonly property bool critical:
                                 modelData.urgency === NotificationUrgency.Critical
 
-                            width: 340
-                            height: cardContent.childrenRect.height + 28
+                            width: notifColumn.width
+                            height: cardContent.implicitHeight + 28
                             radius: Config.squareRadius
                             color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.denseGlassOpacity)
-                            border.width: 1
                             border.color: notifCard.critical ? Colors.urgent : Config.glassBorder
 
                             HoverHandler {
                                 onHoveredChanged: notifCard.modelData.hovered = hovered
                             }
 
-                            NumberAnimation on opacity {
-                                running: notifCard.modelData.closingFade
-                                to: 0
-                                duration: 180
-                                easing.type: Easing.OutCubic
+                            MouseArea {
+                                anchors.fill: parent
+                                anchors.topMargin: cardContent.anchors.margins + headerRow.implicitHeight
+                                onClicked: notifCard.modelData.finish()
+                                cursorShape: Qt.PointingHandCursor
                             }
 
                             Column {
@@ -128,31 +127,25 @@ Scope {
                                         elide: Text.ElideRight
                                     }
 
-                                    Rectangle {
+                                    Text {
                                         Layout.preferredWidth: 22
                                         Layout.preferredHeight: 22
-                                        Layout.alignment: Qt.AlignTop
-                                        radius: Config.squareRadius
-                                        color: closeArea.containsMouse
-                                               ? Qt.rgba(Colors.urgent.r, Colors.urgent.g, Colors.urgent.b, 0.15)
-                                               : "transparent"
+                                        Layout.alignment: Qt.AlignVCenter
+                                        horizontalAlignment: Text.AlignHCenter
+                                        verticalAlignment: Text.AlignVCenter
+                                        text: "\u00D7"
+                                        font.family: "Inter"
+                                        font.pixelSize: 20
+                                        color: closeArea.containsMouse ? Colors.fg : Colors.dim
                                         Behavior on color { ColorAnimation { duration: 100 } }
-
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: "\uE4F6"
-                                            color: closeArea.containsMouse ? Colors.urgent : Colors.dim
-                                            font.pixelSize: 13
-                                            font.family: "Phosphor-Fill"
-                                            Behavior on color { ColorAnimation { duration: 100 } }
-                                        }
 
                                         MouseArea {
                                             id: closeArea
                                             anchors.fill: parent
+                                            anchors.margins: -4
                                             hoverEnabled: true
                                             cursorShape: Qt.PointingHandCursor
-                                            onClicked: notifCard.modelData.dismiss()
+                                            onClicked: notifCard.modelData.finish()
                                         }
                                     }
                                 }
@@ -243,15 +236,6 @@ Scope {
                                         }
                                     }
                                 }
-                            }
-
-                            // Click anywhere on the card body to dismiss
-                            MouseArea {
-                                anchors.fill: parent
-                                anchors.topMargin: cardContent.anchors.margins + headerRow.implicitHeight
-                                z: -1
-                                onClicked: notifCard.modelData.dismiss()
-                                cursorShape: Qt.PointingHandCursor
                             }
                         }
                     }

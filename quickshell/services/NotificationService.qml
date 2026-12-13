@@ -93,12 +93,10 @@ Scope {
             property int urgency
             property var actions: []
             property bool hovered: false
-            property bool closingFade: false
-            property bool expired: false
             property bool finished: false
 
             function refresh() {
-                if (finished || closingFade || !notification) return
+                if (finished || !notification) return
                 notifId = notification.id
                 summary = notification.summary
                 body = notification.body
@@ -130,34 +128,22 @@ Scope {
                 function onTransientChanged() { Qt.callLater(entry.refresh) }
                 function onClosed() {
                     entry.notification = null
-                    entry.dismiss()
+                    entry.finish()
                 }
             }
 
             readonly property Timer expiry: Timer {
-                running: !entry.closingFade && !entry.hovered
+                running: !entry.finished && !entry.hovered
                          && entry.urgency !== NotificationUrgency.Critical
                          && entry.notification?.expireTimeout !== 0
                 interval: entry.notification && entry.notification.expireTimeout > 0
                           ? entry.notification.expireTimeout : 5000
                 onTriggered: {
-                    entry.expired = true
-                    entry.dismiss()
+                    entry.finish(true)
                 }
             }
 
-            readonly property Timer fade: Timer {
-                interval: 200
-                onTriggered: entry.finish()
-            }
-
-            function dismiss() {
-                if (closingFade || finished) return
-                closingFade = true
-                fade.start()
-            }
-
-            function finish() {
+            function finish(expired = false) {
                 if (finished) return
                 finished = true
                 root.active = root.active.filter(item => item !== entry)
@@ -169,7 +155,7 @@ Scope {
             }
 
             function invokeAction(identifier) {
-                if (closingFade || finished || !notification) return
+                if (finished || !notification) return
                 const action = notification.actions.find(item => item.identifier === identifier)
                 if (action) action.invoke()
                 finish()

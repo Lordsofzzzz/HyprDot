@@ -1,6 +1,6 @@
 // ── Calendar + notifications panel ─────────────────────────────────
 // Frosted card under the bar clock: month grid on top, notification
-// history below. Opens from a clock click or ALT+C.
+// history alongside it. Opens from a clock click or ALT+C.
 // ← → change month · Esc or click outside closes.
 
 import QtQuick
@@ -104,7 +104,7 @@ PanelWindow {
     property int viewYear: 2000
     property int viewMonth: 0
     readonly property int cellWidth: Math.floor(col.width / 7)
-    readonly property int maxRows: 4
+    readonly property int inset: 24
 
     function shiftMonth(delta) {
         let m = viewMonth + delta
@@ -169,10 +169,17 @@ PanelWindow {
         // ── Card ───────────────────────────────────────────────
         Rectangle {
             id: card
-            anchors.horizontalCenter: parent.horizontalCenter
+            readonly property bool hasHistory: nlist.count > 0
+            readonly property bool sideBySide: hasHistory && parent.width >= 804
+            readonly property int calendarWidth: Math.min(400, parent.width - 24)
+            readonly property int extraHeight: hasHistory && !sideBySide
+                ? history.implicitHeight + 2 * root.inset : 0
+
+            // Keep the dates below the clock until the right edge runs out of room.
+            x: Math.min((parent.width - calendarWidth) / 2, parent.width - width - 12)
             y: Config.barHeight + Config.barOuterMargin + 8
-            width: 340
-            height: col.implicitHeight + 28
+            width: sideBySide ? 780 : calendarWidth
+            height: Math.min(col.implicitHeight + 2 * root.inset + extraHeight, parent.height - y - 12)
             radius: Config.squareRadius
             color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.denseGlassOpacity)
             border.width: 1
@@ -182,13 +189,10 @@ PanelWindow {
 
             ColumnLayout {
                 id: col
-                anchors {
-                    left: parent.left
-                    right: parent.right
-                    top: parent.top
-                    margins: 14
-                }
-                spacing: 10
+                x: root.inset
+                y: root.inset
+                width: card.calendarWidth - 2 * root.inset
+                spacing: 18
 
                 // ── Month header ───────────────────────────────
                 RowLayout {
@@ -198,7 +202,7 @@ PanelWindow {
                         Layout.fillWidth: true
                         text: Qt.locale().monthName(root.viewMonth, Locale.LongFormat) + " " + root.viewYear
                         color: Colors.fg
-                        font.pixelSize: Config.smallFontSize
+                        font.pixelSize: Config.fontSize
                         font.weight: Font.Medium
                     }
 
@@ -207,7 +211,8 @@ PanelWindow {
 
                         Text {
                             required property var modelData
-                            Layout.leftMargin: 8
+                            Layout.preferredWidth: 28
+                            horizontalAlignment: Text.AlignHCenter
                             text: modelData.glyph
                             color: arrow.containsMouse ? Colors.accent : Colors.dim
                             font.pixelSize: Config.fontSize + 4
@@ -230,7 +235,7 @@ PanelWindow {
                     Layout.fillWidth: true
 
                     Repeater {
-                        model: ["S", "M", "T", "W", "T", "F", "S"]
+                        model: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 
                         Text {
                             required property string modelData
@@ -254,7 +259,7 @@ PanelWindow {
                         Rectangle {
                             required property var modelData
                             width: root.cellWidth
-                            height: 30
+                            height: root.height < 600 ? 32 : 40
                             radius: Config.softRadius
                             color: modelData.today
                                    ? Qt.rgba(Colors.accent.r, Colors.accent.g, Colors.accent.b, 0.16)
@@ -272,95 +277,90 @@ PanelWindow {
                         }
                     }
                 }
+            }
 
-                Rectangle {
-                    Layout.fillWidth: true
-                    height: 1
-                    color: Config.glassBorder
-                }
+            Rectangle {
+                visible: card.hasHistory
+                x: card.sideBySide ? card.calendarWidth : root.inset
+                y: card.sideBySide ? root.inset : col.y + col.height + root.inset
+                width: card.sideBySide ? 1 : col.width
+                height: card.sideBySide ? col.height : 1
+                color: Config.glassBorder
+            }
 
-                // ── Notifications header ───────────────────────
+            ColumnLayout {
+                id: history
+                visible: card.hasHistory
+                x: card.sideBySide ? card.calendarWidth + root.inset : root.inset
+                y: card.sideBySide ? root.inset : col.y + col.height + 2 * root.inset
+                width: card.width - x - root.inset
+                height: Math.max(0, card.height - y - root.inset)
+                spacing: 18
+
                 RowLayout {
+                    Layout.preferredHeight: 24
                     Layout.fillWidth: true
 
                     Text {
                         Layout.fillWidth: true
                         text: "Notifications"
-                        color: Colors.dim
-                        font.pixelSize: Config.tinyFontSize
+                        color: Colors.fg
+                        font.pixelSize: Config.fontSize
+                        font.weight: Font.Medium
                     }
 
                     Text {
-                        visible: nlist.count > 0
                         text: "Clear"
-                        color: Colors.accent
+                        color: clearArea.containsMouse ? Colors.accent : Colors.dim
                         font.pixelSize: Config.tinyFontSize
 
                         MouseArea {
+                            id: clearArea
                             anchors.fill: parent
                             anchors.margins: -4
                             cursorShape: Qt.PointingHandCursor
+                            hoverEnabled: true
                             onClicked: root.notifs.clearHistory()
                         }
                     }
                 }
 
                 // ── Notification history ───────────────────────
-                Text {
-                    visible: nlist.count === 0
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.preferredHeight: 36
-                    verticalAlignment: Text.AlignVCenter
-                    text: "No notifications"
-                    color: Colors.dim
-                    font.pixelSize: Config.smallFontSize
-                }
-
                 ListView {
                     id: nlist
                     Layout.fillWidth: true
-                    Layout.preferredHeight: count === 0 ? 0 : Math.min(count, root.maxRows) * 62 - 6
+                    readonly property int rowHeight: 44
+                    Layout.fillHeight: true
+                    Layout.preferredHeight: Math.max(0, Math.min(count, 4) * (rowHeight + spacing) - spacing)
                     clip: true
-                    spacing: 6
+                    spacing: 16
                     interactive: contentHeight > height
                     model: root.notifs.history
 
-                    delegate: Rectangle {
+                    delegate: Item {
                         id: item
                         required property var modelData
                         readonly property bool critical: modelData.urgency === NotificationUrgency.Critical
 
                         width: ListView.view.width
-                        height: 56
-                        radius: Config.squareRadius
-                        color: Config.surface
+                        height: nlist.rowHeight
 
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: 10
-                            anchors.rightMargin: 10
-                            spacing: 12
+                            spacing: 14
 
-                            Rectangle {
-                                implicitWidth: 28
-                                implicitHeight: 28
-                                radius: Config.squareRadius
-                                color: item.critical
-                                       ? Qt.rgba(Colors.urgent.r, Colors.urgent.g, Colors.urgent.b, 0.16)
-                                       : Config.surface
-
-                                NotifIcon {
-                                    anchors.centerIn: parent
-                                    iconSize: 16
-                                    appIcon: item.modelData.appIcon
-                                    appName: item.modelData.appName
-                                    urgency: item.modelData.urgency
-                                }
+                            NotifIcon {
+                                Layout.alignment: Qt.AlignTop
+                                Layout.topMargin: 4
+                                iconSize: 18
+                                appIcon: item.modelData.appIcon
+                                appName: item.modelData.appName
+                                urgency: item.modelData.urgency
                             }
 
                             ColumnLayout {
                                 Layout.fillWidth: true
-                                spacing: 0
+                                spacing: 4
 
                                 Text {
                                     Layout.fillWidth: true
