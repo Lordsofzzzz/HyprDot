@@ -52,7 +52,7 @@ Scope {
     NotificationServer {
         actionsSupported: true
         bodySupported: true
-        bodyMarkupSupported: true
+        bodyMarkupSupported: false
         imageSupported: true
         keepOnReload: false
 
@@ -135,7 +135,9 @@ Scope {
             }
 
             readonly property Timer expiry: Timer {
-                running: !entry.closingFade && !entry.hovered && entry.urgency !== NotificationUrgency.Critical
+                running: !entry.closingFade && !entry.hovered
+                         && entry.urgency !== NotificationUrgency.Critical
+                         && entry.notification?.expireTimeout !== 0
                 interval: entry.notification && entry.notification.expireTimeout > 0
                           ? entry.notification.expireTimeout : 5000
                 onTriggered: {

@@ -40,16 +40,11 @@ Clone into `~/.config`:
 git clone git@github.com:Lordsofzzzz/HyprDot.git ~/.config
 ```
 
-On first login, open a terminal and choose a wallpaper and palette manually.
-List the available palettes, then supply your own image path and palette name.
-
-```bash
-~/.config/scripts/theme-apply palettes
-~/.config/scripts/theme-apply "/path/to/wallpaper.png" palette-name
-```
-
-The first successful selection generates the theme files and starts Quickshell
-in Hyprland. Later logins restore your saved selection. Use SUPER+T to change it.
+Put images in `~/Pictures/Wallpapers` or set `HYPRDOT_WALLPAPERS` before login.
+On first login, use the arrow keys to choose a wallpaper and a palette from
+`themes/`. Press Enter to generate the theme files and start the desktop shell.
+Escape hides the picker. SUPER+T reopens it. Later logins restore your selection
+or open the picker again if restoration fails.
 
 ## Workflow
 
@@ -87,6 +82,8 @@ Custom Wayland shell with system integration. Entry point: [`shell.qml`](quicksh
 ```
 quickshell/
 ├── shell.qml              # entry point — wires everything together
+├── picker.qml             # standalone first-login and recovery entry point
+├── WallpaperPicker.qml    # shared wallpaper and palette selector
 ├── Bar.qml                # per-screen panel window (anchored top bar)
 ├── Colors.qml             # generated color singleton
 ├── Config.qml             # hardcoded singleton (spacing, fonts, maxNotifications)

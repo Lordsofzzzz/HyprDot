@@ -9,7 +9,13 @@ Item {
 
     property var adapter: Bluetooth.defaultAdapter
     property bool adapterOn: adapter ? adapter.enabled : false
-    property bool hasConn: Bluetooth.devices.values.length > 0
+    // true only if a device is actually connected (not just paired/known)
+    property bool hasConn: {
+        var d = Bluetooth.devices.values
+        for (var i = 0; i < d.length; i++)
+            if (d[i].connected) return true
+        return false
+    }
     property string btState: !adapterOn ? "off" : hasConn ? "connected" : "on"
 
     Text {

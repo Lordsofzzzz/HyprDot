@@ -7,8 +7,8 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    readonly property int pct: _pct
-    property int _pct: 0
+    readonly property int pct: Math.max(0, _pct)
+    property int _pct: -1 // The first valid reading sets the baseline.
 
     signal changed(int newPct)
 
@@ -35,11 +35,11 @@ Singleton {
         command: ["brightnessctl", "-m"]
         stdout: StdioCollector {
             onStreamFinished: {
-                var parts = this.text.trim().split(",")
-                if (parts.length >= 4) {
-                    root._pct = parseInt(parts[3].replace("%", "")) || 0
-                    root.changed(root._pct)
-                }
+                const value = parseInt(this.text.trim().split(",")[3], 10)
+                if (isNaN(value) || value < 0 || value > 100 || value === root._pct) return
+                const previous = root._pct
+                root._pct = value
+                if (previous >= 0) root.changed(value)
             }
         }
     }
@@ -52,8 +52,9 @@ Singleton {
 
     Process {
         id: watcher
-        command: ["sh", "-c", "udevadm monitor --subsystem-match=backlight --udev"]
+        command: ["udevadm", "monitor", "--subsystem-match=backlight", "--udev"]
         running: true
+        onExited: code => console.warn("Backlight monitor exited with code", code)
         stdout: SplitParser {
             onRead: debounce.restart()
         }
@@ -61,8 +62,9 @@ Singleton {
 
     Process {
         id: setProc
-        onExited: {
+        onExited: (code, status) => {
             root.writing = false
+            if (code === 0 && status === 0) debounce.restart()
             Qt.callLater(root.applyPending)
         }
     }

@@ -143,10 +143,6 @@ PanelWindow {
         return Math.floor(h / 24) + "d"
     }
 
-    function plain(text) {
-        return (text || "").replace(/<[^>]*>/g, "").replace(/\s*\n\s*/g, " ")
-    }
-
     onVisibleChanged: {
         Panels.calendarOpen = visible
         if (visible) {
@@ -377,7 +373,8 @@ PanelWindow {
                                 Text {
                                     Layout.fillWidth: true
                                     visible: text !== ""
-                                    text: root.plain(item.modelData.body)
+                                    textFormat: Text.PlainText
+                                    text: item.modelData.body.replace(/\s*\n\s*/g, " ")
                                     elide: Text.ElideRight
                                     color: Colors.dim
                                     font.pixelSize: Config.tinyFontSize

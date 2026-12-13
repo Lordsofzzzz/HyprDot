@@ -32,10 +32,12 @@ Scope {
         var muted = sink.audio.muted
         var vol   = sink.audio.volume
         var pct   = Math.round(vol * 100)
-    var icon  = muted    ? "\uE45C"
-              : pct < 34 ? "\uE44E"
-              : pct < 67 ? "\uE44C"
-              :             "\uE44A"
+        var bt    = sink.name ? sink.name.indexOf("bluez") === 0 : false  // Bluetooth headphones
+        var icon  = muted    ? "\uE45C"
+                  : bt       ? "\uE2A6"
+                  : pct < 34 ? "\uE44E"
+                  : pct < 67 ? "\uE44C"
+                  :            "\uE44A"
         showOsd(icon, muted ? "mute" : pct + "%", muted ? 0 : vol)
     }
 

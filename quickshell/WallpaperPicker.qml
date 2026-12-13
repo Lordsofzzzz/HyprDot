@@ -30,7 +30,15 @@ PanelWindow {
     // ── State ──────────────────────────────────────────────────
     property int row: 0               // 0 = wallpaper, 1 = palette
     property string applyError: ""
-    property bool applyPending: false
+    property bool standalone: false
+    signal applied()
+    SystemPalette { id: systemColors }
+    readonly property var preview: palList.currentItem
+    readonly property color bg: preview ? preview.pbg : systemColors.window
+    readonly property color fg: preview ? preview.pfg : systemColors.windowText
+    readonly property color accent: preview ? preview.pacc : systemColors.highlight
+    readonly property color borderTint: Qt.rgba(fg.r, fg.g, fg.b, 0.12)
+    readonly property bool loading: palProc.running || wallModel.status !== FolderListModel.Ready
     property bool wallpaperRestorePending: false
     property var savedWallpaper: null
 
@@ -69,7 +77,11 @@ PanelWindow {
 
     Process {
         id: palProc
-        command: [root.script, "palettes", "--with-selection"]
+        command: ["bash", root.script, "palettes", "--with-selection"]
+        onExited: (code, status) => {
+            if (code !== 0 || status !== 0)
+                root.applyError = "Could not load palettes from " + root.cfgDir + "/themes"
+        }
         stdout: StdioCollector {
             onStreamFinished: {
                 const lines = text.split("\n")
@@ -78,15 +90,14 @@ PanelWindow {
                 let selected = 0
                 for (const line of lines) {
                     const fields = line.split("\t")
-                    if (fields.length < 3) continue
+                    if (fields.length !== 4 || !fields[1] || !fields[2] || !fields[3]) continue
                     if (fields[0] === savedPalette) selected = palModel.count
-                    palModel.append({ pname: fields[0], pbg: fields[1], pacc: fields[2] })
+                    palModel.append({ pname: fields[0], pbg: fields[1], pacc: fields[2], pfg: fields[3] })
                 }
                 if (palModel.count > 0) {
                     palList.currentIndex = selected
                 }
                 root.restoreWallpaper()
-                if (root.visible && root.applyPending) root.applySelection()
             }
         }
         stderr: StdioCollector {
@@ -94,8 +105,16 @@ PanelWindow {
         }
     }
 
+    Timer {
+        interval: 5000
+        running: root.visible && root.loading && !root.applyError
+        onTriggered: {
+            if (palProc.running) palProc.running = false
+            root.applyError = "Check " + root.wallDir + " and " + root.cfgDir + "/themes, then reopen the picker."
+        }
+    }
+
     onVisibleChanged: {
-        applyPending = false
         wallpaperRestorePending = visible
         savedWallpaper = null
         if (visible) {
@@ -116,6 +135,8 @@ PanelWindow {
             const message = applyStderr.text.trim()
             if (code !== 0 || status !== 0)
                 root.applyError = message || "Could not apply wallpaper."
+            else if (root.standalone)
+                root.applied()
             else if (message.includes("Warning:"))
                 root.applyError = message
             else
@@ -136,11 +157,9 @@ PanelWindow {
             }
         }
         wallList.currentIndex = selected
-        if (applyPending) applySelection()
     }
 
     function step(d) {
-        applyPending = false
         if (row === 0) wallpaperRestorePending = false
         var l = row === 0 ? wallList : palList
         if (d < 0) l.decrementCurrentIndex()
@@ -148,25 +167,12 @@ PanelWindow {
     }
 
     function applySelection() {
-        if (applyProc.running) return
-        if (wallpaperRestorePending || savedWallpaper === null) {
-            applyPending = true
-            return
-        }
-        applyPending = false
-        if (wallList.currentIndex < 0) return
+        if (loading || applyProc.running || wallList.currentIndex < 0 || !preview) return
         const wallpaper = wallModel.get(wallList.currentIndex, "filePath")
-        if (palModel.count === 0) {
-            applyError = "No palettes found in " + cfgDir + "/themes"
-            return
-        }
-        startThemeApply(wallpaper)
-    }
-
-    function startThemeApply(wallpaper) {
         applyError = ""
-        applyProc.command = ["bash", script, wallpaper,
-                             palModel.get(Math.max(0, palList.currentIndex)).pname]
+        const args = ["bash", script, wallpaper, preview.pname]
+        if (standalone) args.push("restore")
+        applyProc.command = args
         applyProc.running = true
     }
 
@@ -192,7 +198,7 @@ PanelWindow {
     // ── Backdrop (click outside = close) ───────────────────────
     Rectangle {
         anchors.fill: parent
-        color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.dimOpacity)
+        color: Qt.rgba(root.bg.r, root.bg.g, root.bg.b, Config.dimOpacity)
         MouseArea { anchors.fill: parent; onClicked: root.close() }
     }
 
@@ -210,7 +216,7 @@ PanelWindow {
             anchors.horizontalCenter: parent.horizontalCenter
             text: "Wallpaper   ← →"
             font.family: "Inter"; font.pixelSize: Config.tinyFontSize; font.weight: Font.DemiBold
-            color: root.row === 0 ? Colors.accent : Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.6)
+            color: root.row === 0 ? root.accent : Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.6)
             Behavior on color { ColorAnimation { duration: 150 } }
         }
 
@@ -246,9 +252,9 @@ PanelWindow {
                 ClippingRectangle {
                     anchors.fill: parent
                     radius: Config.squareRadius
-                    color: Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.05)
+                    color: Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.05)
                     border.width: 2
-                    border.color: card.isCur ? Colors.accent : "transparent"
+                    border.color: card.isCur ? root.accent : "transparent"
 
                     Image {
                         anchors.fill: parent
@@ -265,14 +271,14 @@ PanelWindow {
                         width: nameText.implicitWidth + 16
                         height: nameText.implicitHeight + 8
                         radius: Config.squareRadius
-                        color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.denseGlassOpacity)
+                        color: Qt.rgba(root.bg.r, root.bg.g, root.bg.b, Config.denseGlassOpacity)
                         border.width: 1
-                        border.color: Config.glassBorder
+                        border.color: root.borderTint
                         Text {
                             id: nameText
                             anchors.centerIn: parent
                             text: card.fileName
-                            color: Colors.fg
+                            color: root.fg
                             font.family: "Inter"; font.pixelSize: Config.tinyFontSize
                         }
                     }
@@ -283,14 +289,14 @@ PanelWindow {
                         width: countText.implicitWidth + 16
                         height: countText.implicitHeight + 8
                         radius: Config.squareRadius
-                        color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.denseGlassOpacity)
+                        color: Qt.rgba(root.bg.r, root.bg.g, root.bg.b, Config.denseGlassOpacity)
                         border.width: 1
-                        border.color: Config.glassBorder
+                        border.color: root.borderTint
                         Text {
                             id: countText
                             anchors.centerIn: parent
                             text: (card.index + 1) + " / " + wallModel.count
-                            color: Colors.fg
+                            color: root.fg
                             font.family: "Inter"; font.pixelSize: Config.tinyFontSize
                         }
                     }
@@ -303,7 +309,7 @@ PanelWindow {
                         root.row = 0
                         root.wallpaperRestorePending = false
                         wallList.currentIndex = card.index
-                        root.applySelection()
+                        if (!root.standalone) root.applySelection()
                     }
                 }
             }
@@ -313,7 +319,7 @@ PanelWindow {
                 anchors.centerIn: parent
                 visible: wallModel.status === FolderListModel.Ready && wallModel.count === 0
                 text: "No images in " + root.wallDir
-                color: Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.4)
+                color: Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.4)
                 font.family: "Inter"; font.pixelSize: Config.smallFontSize
             }
         }
@@ -324,7 +330,7 @@ PanelWindow {
             anchors.horizontalCenter: parent.horizontalCenter
             text: "Palette   ← →"
             font.family: "Inter"; font.pixelSize: Config.tinyFontSize; font.weight: Font.DemiBold
-            color: root.row === 1 ? Colors.accent : Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.6)
+            color: root.row === 1 ? root.accent : Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.6)
             Behavior on color { ColorAnimation { duration: 150 } }
         }
 
@@ -350,6 +356,7 @@ PanelWindow {
                 required property string pname
                 required property string pbg
                 required property string pacc
+                required property string pfg
                 readonly property bool isCur: ListView.isCurrentItem
                 readonly property int dist: Math.abs(index - palList.currentIndex)
 
@@ -365,12 +372,12 @@ PanelWindow {
                     height: pal.isCur ? 56 : 44
                     radius: Config.squareRadius
                     color: pal.isCur
-                        ? Qt.rgba(Colors.accent.r, Colors.accent.g, Colors.accent.b, 0.16)
-                        : Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.denseGlassOpacity)
+                        ? Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.16)
+                        : Qt.rgba(root.bg.r, root.bg.g, root.bg.b, Config.denseGlassOpacity)
                     border.width: 1
                     border.color: pal.isCur
-                        ? Qt.rgba(Colors.accent.r, Colors.accent.g, Colors.accent.b, 0.55)
-                        : Config.glassBorder
+                        ? Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.55)
+                        : root.borderTint
                     Behavior on height { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
 
                     Row {
@@ -405,7 +412,7 @@ PanelWindow {
                                 ctx.closePath()
                                 ctx.fill()
                                 ctx.restore()
-                                ctx.strokeStyle = "rgba(205,214,244,0.25)"
+                                ctx.strokeStyle = pal.pfg
                                 ctx.lineWidth = 1
                                 ctx.stroke()
                             }
@@ -416,7 +423,7 @@ PanelWindow {
                             width: pal.width - 12 - 24 - 10 - 12
                             text: pal.pname
                             elide: Text.ElideRight
-                            color: pal.isCur ? Colors.accent : Colors.fg
+                            color: pal.isCur ? root.accent : root.fg
                             font.family: "Inter"
                             font.pixelSize: pal.isCur ? Config.fontSize : Config.smallFontSize
                         }
@@ -429,7 +436,7 @@ PanelWindow {
                     onClicked: {
                         root.row = 1
                         palList.currentIndex = pal.index
-                        root.applySelection()
+                        if (!root.standalone) root.applySelection()
                     }
                 }
             }
@@ -443,10 +450,17 @@ PanelWindow {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
             text: applyProc.running ? "Applying wallpaper…" :
-                  root.applyPending ? "Loading selection…" :
-                  root.applyError
+                  root.applyError || (root.loading ? "Loading selection…" :
+                  !palModel.count ? "No palettes found in " + root.cfgDir + "/themes" :
+                  root.standalone && wallModel.count ? "Apply selection  ↵" : "")
+            MouseArea {
+                anchors.fill: parent
+                enabled: root.standalone && !root.loading && !applyProc.running
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.applySelection()
+            }
             visible: text.length > 0
-            color: Colors.dim
+            color: root.fg
             font.family: "Inter"; font.pixelSize: Config.tinyFontSize
         }
     }

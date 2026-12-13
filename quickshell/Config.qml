@@ -16,8 +16,8 @@ Singleton {
     readonly property real glassOpacity: 0.6
     readonly property real denseGlassOpacity: 0.78
     readonly property real dimOpacity: 0.5
-    readonly property color glassBorder: Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.12)
-    readonly property color surface: Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.06)
+    readonly property color glassBorder: typeof Colors === "undefined" ? "transparent" : Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.12)
+    readonly property color surface: typeof Colors === "undefined" ? "transparent" : Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.06)
 
     readonly property int spacing: 8
     readonly property int tightSpacing: 4
