@@ -78,3 +78,10 @@ hl.layer_rule({
     blur         = true,
     ignore_alpha = 0.2,
 })
+
+hl.layer_rule({
+    name         = "quick-settings-blur",
+    match        = { namespace = "quick-settings" },
+    blur         = true,
+    ignore_alpha = 0.2,
+})

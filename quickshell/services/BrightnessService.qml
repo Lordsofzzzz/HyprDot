@@ -12,8 +12,16 @@ Singleton {
 
     signal changed(int newPct)
 
+    readonly property bool available: _pct >= 0
+    property int target: -1
     property int pendingSteps: 0
     property bool writing: false
+
+    function setPercent(value) {
+        target = Math.max(1, Math.min(100, Math.round(value)))
+        pendingSteps = 0
+        applyPending()
+    }
 
     function adjust(steps) {
         pendingSteps += steps
@@ -21,7 +29,14 @@ Singleton {
     }
 
     function applyPending() {
-        if (writing || pendingSteps === 0) return
+        if (writing) return
+        if (target >= 0) {
+            writing = true
+            setProc.exec(["brightnessctl", "set", target + "%"])
+            target = -1
+            return
+        }
+        if (pendingSteps === 0) return
         // Match the Hyprland brightness keys and combine steps received during a write.
         const amount = Math.min(100, Math.abs(pendingSteps) * 2)
         const direction = pendingSteps > 0 ? "+" : "-"

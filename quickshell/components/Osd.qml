@@ -19,11 +19,19 @@ Scope {
     property bool   osdVisible:  false
 
     function showOsd(icon, label, progress) {
+        if (Panels.quickSettingsOpen) return
         osdIcon     = icon
         osdLabel    = label
         osdProgress = progress
         osdVisible  = true
         hideTimer.restart()
+    }
+
+    Connections {
+        target: Panels
+        function onQuickSettingsOpenChanged() {
+            if (Panels.quickSettingsOpen) root.osdVisible = false
+        }
     }
 
     function showVolumeOsd() {

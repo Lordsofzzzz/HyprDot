@@ -9,6 +9,7 @@ import Quickshell.Services.Pipewire
 import Quickshell.Services.SystemTray
 import Quickshell.Services.UPower
 import "components"
+import "services"
 
 PanelWindow {
     id: bar
@@ -97,26 +98,30 @@ PanelWindow {
                 color: Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.12)
             }
 
-            BluetoothWidget { Layout.alignment: Qt.AlignVCenter }
-            NetworkWidget { Layout.alignment: Qt.AlignVCenter }
+            RowLayout {
+                spacing: Config.spacing
+                TapHandler { onTapped: Panels.toggleQuickSettings(bar.screen) }
+                BluetoothWidget { Layout.alignment: Qt.AlignVCenter }
+                NetworkWidget { Layout.alignment: Qt.AlignVCenter }
 
-            Rectangle {
-                Layout.alignment: Qt.AlignVCenter
-                width: 2; height: 16
-                color: Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.12)
+                Rectangle {
+                    Layout.alignment: Qt.AlignVCenter
+                    width: 2; height: 16
+                    color: Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.12)
+                }
+
+                AudioWidget { Layout.alignment: Qt.AlignVCenter }
+                MicMuteWidget { Layout.alignment: Qt.AlignVCenter }
+
+                Rectangle {
+                    Layout.alignment: Qt.AlignVCenter
+                    width: 2; height: 16
+                    color: Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.12)
+                }
+
+                BacklightWidget { Layout.alignment: Qt.AlignVCenter }
+                BatteryWidget { Layout.alignment: Qt.AlignVCenter }
             }
-
-            AudioWidget { Layout.alignment: Qt.AlignVCenter }
-            MicMuteWidget { Layout.alignment: Qt.AlignVCenter }
-
-            Rectangle {
-                Layout.alignment: Qt.AlignVCenter
-                width: 2; height: 16
-                color: Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.12)
-            }
-
-            BacklightWidget { Layout.alignment: Qt.AlignVCenter }
-            BatteryWidget { Layout.alignment: Qt.AlignVCenter }
         }
     }
 

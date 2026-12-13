@@ -23,6 +23,7 @@ ShellRoot {
 
     CalendarPanel { notifs: notificationService }
     PowerMenu {}
+    QuickSettings { notifs: notificationService }
     Launcher {}
     WallpaperPicker {}
 

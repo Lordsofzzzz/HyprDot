@@ -158,6 +158,7 @@ SUPER is the Windows/Mod4 key.
 | `SUPER+SHIFT+Q` | Logout |
 | `SUPER+L` | Toggle power menu |
 | `SUPER+SHIFT+L` | Lock screen |
+| `SUPER+A` | Centered quick settings (also click the status icons, use arrows to navigate and Escape to close) |
 | `SUPER+T` | Wallpaper + palette picker (↑↓ row, ←→ scroll, ↵ apply) |
 | `SUPER+S` | Toggle scratchpad (special workspace "magic") |
 | `SUPER+SHIFT+S` | Move window to scratchpad |
@@ -179,3 +180,13 @@ SUPER is the Windows/Mod4 key.
 | `XF86AudioPlay` / `Pause` / `Next` / `Prev` | Media playback (playerctl) |
 | `XF86MonBrightnessDown` / `Up` | Backlight control |
 
+### Quick settings
+
+Open with `SUPER+A` or click the status icons. Scroll over either slider to
+adjust it. Right-click the speaker, microphone, Bluetooth or Wi-Fi icon to
+choose a device or saved network. With keyboard focus on an icon, use
+`Shift+F10` or the Menu key. Use arrows and Enter to select, then Escape to
+go back or close the panel.
+
+The media row appears when a player is available. Scroll over the title to
+switch players or click it to raise the player if supported.
