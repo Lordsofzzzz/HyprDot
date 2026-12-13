@@ -7,24 +7,26 @@ import "../"
 RowLayout {
     spacing: Config.tightSpacing
 
-    property var dev:     UPower.displayDevice
-    property int pct:     dev ? Math.round(dev.percentage * 100) : 0
-    property int state:   dev ? dev.state : 0
+    readonly property var dev: UPower.displayDevice
+    readonly property int pct: dev ? Math.round(dev.percentage * 100) : 0
+    readonly property int state: dev ? dev.state : 0
     readonly property bool charging: state === UPowerDeviceState.Charging || state === UPowerDeviceState.PendingCharge
-    readonly property bool full:     state === UPowerDeviceState.FullyCharged
-    readonly property var icons:
-        ["\uE7C6","\uE7BE","\uE7C0","\uE7C2","\uE7C4"]
+    readonly property bool full: state === UPowerDeviceState.FullyCharged
+    readonly property bool critical: !charging && !full && pct < 15
+
+    visible: !!dev && dev.ready && dev.isPresent
 
     Text {
-        id: icon
         font.family: "Phosphor-Fill"
         font.pixelSize: Config.fontSize
-        text: full     ? "\uE7C4"
-            : charging ? "\uE0BC"
-            :            icons[Math.min(Math.floor(pct / 20), 4)]
-        color: hover.hovered ? Colors.accent
-             : pct < 15 ? Colors.urgent
-             : pct < 30 ? Colors.dim
+        text: charging ? "\uE0BC"
+            : full || pct >= 90 ? "\uE7C4"
+            : critical ? "\uE0CA"
+            : pct < 35 ? "\uE7BE"
+            : pct < 65 ? "\uE7C0"
+            : "\uE7C2"
+        color: critical ? Colors.urgent
+             : charging || full || pct < 30 || hover.hovered ? Colors.accent
              : Colors.fg
         Behavior on color { ColorAnimation { duration: 100 } }
     }
@@ -32,10 +34,7 @@ RowLayout {
     Text {
         font.family: "Inter"
         font.pixelSize: Config.smallFontSize
-        color: hover.hovered ? Colors.accent
-             : pct < 15 ? Colors.urgent
-             : pct < 30 ? Colors.dim
-             : Colors.fg
+        color: critical ? Colors.urgent : hover.hovered ? Colors.accent : Colors.fg
         text: full ? "Full" : pct + "%"
         Behavior on color { ColorAnimation { duration: 100 } }
     }
