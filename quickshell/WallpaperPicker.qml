@@ -11,7 +11,6 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
-import Quickshell.Widgets
 import "."
 
 PanelWindow {
@@ -37,7 +36,6 @@ PanelWindow {
     readonly property color bg: preview ? preview.pbg : systemColors.window
     readonly property color fg: preview ? preview.pfg : systemColors.windowText
     readonly property color accent: preview ? preview.pacc : systemColors.highlight
-    readonly property color borderTint: Qt.rgba(fg.r, fg.g, fg.b, 0.12)
     readonly property bool loading: palProc.running || wallModel.status !== FolderListModel.Ready
     property bool wallpaperRestorePending: false
     property var savedWallpaper: null
@@ -198,7 +196,7 @@ PanelWindow {
     // ── Backdrop (click outside = close) ───────────────────────
     Rectangle {
         anchors.fill: parent
-        color: Qt.rgba(root.bg.r, root.bg.g, root.bg.b, Config.dimOpacity)
+        color: Qt.rgba(root.bg.r, root.bg.g, root.bg.b, Config.glassOpacity)
         MouseArea { anchors.fill: parent; onClicked: root.close() }
     }
 
@@ -206,15 +204,14 @@ PanelWindow {
     Item {
         id: content
         anchors.centerIn: parent
-        width: 864
-        height: 520
+        width: Math.min(864, parent.width - 48)
+        height: wallList.height + 188
 
         // Row 0 header
         Text {
-            id: wallHeader
             y: 0
             anchors.horizontalCenter: parent.horizontalCenter
-            text: "Wallpaper   ← →"
+            text: "Wallpaper"
             font.family: "Inter"; font.pixelSize: Config.tinyFontSize; font.weight: Font.DemiBold
             color: root.row === 0 ? root.accent : Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.6)
             Behavior on color { ColorAnimation { duration: 150 } }
@@ -223,17 +220,18 @@ PanelWindow {
         // ── Wallpaper carousel ─────────────────────────────────
         ListView {
             id: wallList
-            y: 22
-            width: 864
-            height: 360
+            y: 32
+            width: parent.width
+            readonly property real previewWidth: Math.min(560, width, Math.max(180, root.height - 232) * 14 / 9)
+            height: Math.round(previewWidth * 9 / 14)
             orientation: ListView.Horizontal
             spacing: 12
             clip: true
             interactive: false
             model: wallModel
             highlightRangeMode: ListView.StrictlyEnforceRange
-            preferredHighlightBegin: width / 2 - 280
-            preferredHighlightEnd: width / 2 + 280
+            preferredHighlightBegin: (width - previewWidth) / 2
+            preferredHighlightEnd: (width + previewWidth) / 2
             highlightMoveDuration: 220
 
             delegate: Item {
@@ -243,66 +241,27 @@ PanelWindow {
                 required property url fileUrl
                 readonly property bool isCur: ListView.isCurrentItem
 
-                width: isCur ? 560 : 64
-                height: 360
+                width: isCur ? wallList.previewWidth : 64
+                height: wallList.height
                 opacity: isCur ? 1 : 0.55
+                clip: true
                 Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
                 Behavior on opacity { NumberAnimation { duration: 150 } }
 
-                ClippingRectangle {
+                Image {
                     anchors.fill: parent
-                    radius: Config.squareRadius
-                    color: Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.05)
-                    border.width: 2
-                    border.color: card.isCur ? root.accent : "transparent"
-
-                    Image {
-                        anchors.fill: parent
-                        source: card.fileUrl
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        cache: false
-                        sourceSize.width: 1120
-                    }
-
-                    Rectangle {
-                        visible: card.isCur
-                        anchors { left: parent.left; bottom: parent.bottom; margins: 12 }
-                        width: nameText.implicitWidth + 16
-                        height: nameText.implicitHeight + 8
-                        radius: Config.squareRadius
-                        color: Qt.rgba(root.bg.r, root.bg.g, root.bg.b, Config.denseGlassOpacity)
-                        border.width: 1
-                        border.color: root.borderTint
-                        Text {
-                            id: nameText
-                            anchors.centerIn: parent
-                            text: card.fileName
-                            color: root.fg
-                            font.family: "Inter"; font.pixelSize: Config.tinyFontSize
-                        }
-                    }
-
-                    Rectangle {
-                        visible: card.isCur
-                        anchors { right: parent.right; top: parent.top; margins: 12 }
-                        width: countText.implicitWidth + 16
-                        height: countText.implicitHeight + 8
-                        radius: Config.squareRadius
-                        color: Qt.rgba(root.bg.r, root.bg.g, root.bg.b, Config.denseGlassOpacity)
-                        border.width: 1
-                        border.color: root.borderTint
-                        Text {
-                            id: countText
-                            anchors.centerIn: parent
-                            text: (card.index + 1) + " / " + wallModel.count
-                            color: root.fg
-                            font.family: "Inter"; font.pixelSize: Config.tinyFontSize
-                        }
-                    }
+                    source: card.fileUrl
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    cache: false
+                    sourceSize.width: 1120
                 }
 
+                readonly property alias hovered: wallMouse.containsMouse
+
                 MouseArea {
+                    id: wallMouse
+                    hoverEnabled: true
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
@@ -324,31 +283,46 @@ PanelWindow {
             }
         }
 
-        // Row 1 header
         Text {
-            y: 400
+            anchors.top: wallList.bottom
+            anchors.topMargin: 12
             anchors.horizontalCenter: parent.horizontalCenter
-            text: "Palette   ← →"
+            width: wallList.previewWidth
+            horizontalAlignment: Text.AlignHCenter
+            visible: wallList.currentIndex >= 0
+            text: (wallList.currentItem?.hovered ? wallList.currentItem.fileName + "   " : "")
+                + (wallList.currentIndex + 1) + " / " + wallModel.count
+            textFormat: Text.PlainText
+            elide: Text.ElideMiddle
+            font.family: "Inter"
+            font.pixelSize: Config.tinyFontSize
+            color: root.fg
+        }
+
+        Text {
+            id: paletteHeader
+            anchors.top: wallList.bottom
+            anchors.topMargin: 56
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: "Palette"
             font.family: "Inter"; font.pixelSize: Config.tinyFontSize; font.weight: Font.DemiBold
             color: root.row === 1 ? root.accent : Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.6)
             Behavior on color { ColorAnimation { duration: 150 } }
         }
 
-        // ── Palette carousel ───────────────────────────────────
         ListView {
             id: palList
-            y: 424
-            width: 864
-            height: 56
+            anchors.top: paletteHeader.bottom
+            anchors.topMargin: 6
+            anchors.horizontalCenter: parent.horizontalCenter
+            readonly property int slotWidth: 132
+            width: Math.min(content.width, count * slotWidth)
+            height: 48
             orientation: ListView.Horizontal
-            spacing: 8
             clip: true
             interactive: false
             model: palModel
-            highlightRangeMode: ListView.StrictlyEnforceRange
-            preferredHighlightBegin: width / 2 - 110
-            preferredHighlightEnd: width / 2 + 110
-            highlightMoveDuration: 200
+            highlightMoveDuration: 180
 
             delegate: Item {
                 id: pal
@@ -358,79 +332,59 @@ PanelWindow {
                 required property string pacc
                 required property string pfg
                 readonly property bool isCur: ListView.isCurrentItem
-                readonly property int dist: Math.abs(index - palList.currentIndex)
+                width: palList.slotWidth
+                height: palList.height
 
-                width: isCur ? 220 : 150
-                height: 56
-                opacity: isCur ? 1 : Math.max(0.3, 1 - dist * 0.25)
-                Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-                Behavior on opacity { NumberAnimation { duration: 150 } }
+                Row {
+                    id: paletteContent
+                    anchors.centerIn: parent
+                    spacing: 10
 
-                Rectangle {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width
-                    height: pal.isCur ? 56 : 44
-                    radius: Config.squareRadius
-                    color: pal.isCur
-                        ? Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.16)
-                        : Qt.rgba(root.bg.r, root.bg.g, root.bg.b, Config.denseGlassOpacity)
-                    border.width: 1
-                    border.color: pal.isCur
-                        ? Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.55)
-                        : root.borderTint
-                    Behavior on height { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-
-                    Row {
-                        anchors { verticalCenter: parent.verticalCenter; left: parent.left; leftMargin: 12 }
-                        spacing: 10
-
-                        // Diagonal swatch: bg (top-left) / accent (bottom-right)
-                        Canvas {
-                            width: 24; height: 24
-                            property string c1: pal.pbg
-                            property string c2: pal.pacc
-                            onC1Changed: requestPaint()
-                            onC2Changed: requestPaint()
-                            onPaint: {
-                                var ctx = getContext("2d")
-                                ctx.reset()
-                                var w = width, h = height, r = 6
-                                ctx.beginPath()
-                                ctx.moveTo(r, 0)
-                                ctx.arcTo(w, 0, w, h, r)
-                                ctx.arcTo(w, h, 0, h, r)
-                                ctx.arcTo(0, h, 0, 0, r)
-                                ctx.arcTo(0, 0, w, 0, r)
-                                ctx.closePath()
-                                ctx.save()
-                                ctx.clip()
-                                ctx.fillStyle = c1
-                                ctx.fillRect(0, 0, w, h)
-                                ctx.fillStyle = c2
-                                ctx.beginPath()
-                                ctx.moveTo(w, 0); ctx.lineTo(w, h); ctx.lineTo(0, h)
-                                ctx.closePath()
-                                ctx.fill()
-                                ctx.restore()
-                                ctx.strokeStyle = pal.pfg
-                                ctx.lineWidth = 1
-                                ctx.stroke()
-                            }
+                    Rectangle {
+                        width: 20
+                        height: 20
+                        color: pal.pbg
+                        clip: true
+                        Rectangle {
+                            y: parent.height
+                            width: 30
+                            height: 30
+                            transformOrigin: Item.TopLeft
+                            rotation: -45
+                            color: pal.pacc
                         }
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: pal.width - 12 - 24 - 10 - 12
-                            text: pal.pname
-                            elide: Text.ElideRight
-                            color: pal.isCur ? root.accent : root.fg
-                            font.family: "Inter"
-                            font.pixelSize: pal.isCur ? Config.fontSize : Config.smallFontSize
+                        Rectangle {
+                            anchors.fill: parent
+                            color: "transparent"
+                            border.color: pal.pfg
+                            opacity: 0.28
                         }
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.min(implicitWidth, pal.width - 42)
+                        text: pal.pname
+                        elide: Text.ElideRight
+                        color: pal.isCur || paletteMouse.containsMouse ? root.accent : root.fg
+                        font.family: "Inter"
+                        font.pixelSize: Config.smallFontSize
                     }
                 }
 
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 2
+                    anchors.left: paletteContent.left
+                    anchors.right: paletteContent.right
+                    visible: pal.isCur
+                    height: 2
+                    color: root.accent
+                }
+
                 MouseArea {
+                    id: paletteMouse
+                    hoverEnabled: true
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
@@ -444,7 +398,8 @@ PanelWindow {
 
         // Apply status
         Text {
-            y: 506
+            anchors.top: palList.bottom
+            anchors.topMargin: 12
             anchors.horizontalCenter: parent.horizontalCenter
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
