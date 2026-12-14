@@ -4,6 +4,7 @@
 
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls.impl
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
@@ -147,8 +148,8 @@ PanelWindow {
         }
         Keys.onLeftPressed: root.move(-1)
         Keys.onRightPressed: root.move(1)
-        Keys.onUpPressed: root.move(-1)
-        Keys.onDownPressed: root.move(1)
+        Keys.onUpPressed: root.move(grid.columns < actions.count ? -grid.columns : -1)
+        Keys.onDownPressed: root.move(grid.columns < actions.count ? grid.columns : 1)
         Keys.onReturnPressed: event => { if (!event.isAutoRepeat) root.activate(root.currentIndex) }
         Keys.onEnterPressed: event => { if (!event.isAutoRepeat) root.activate(root.currentIndex) }
         Keys.onSpacePressed: event => { if (!event.isAutoRepeat) root.activate(root.currentIndex) }
@@ -170,125 +171,95 @@ PanelWindow {
         anchors.fill: parent
         onClicked: root.requestClose()
 
-        // ── Card ──────────────────────────────────────────────
         Rectangle {
+            id: card
             anchors.centerIn: parent
-            width: contentRow.width + 24
-            height: contentRow.height + 24
+            width: Math.min(624, parent.width - 24)
+            height: grid.implicitHeight + 64
             radius: Config.squareRadius
             color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.denseGlassOpacity)
             border.color: Config.glassBorder
-            border.width: 1
 
-            MouseArea {
-                anchors.fill: parent
-                // swallow clicks so background MouseArea doesn't fire
-            }
+            MouseArea { anchors.fill: parent }
 
-            ColumnLayout {
+            GridLayout {
+                id: grid
                 anchors.centerIn: parent
-                spacing: 28
+                width: parent.width - 48
+                columns: width >= 480 ? 6 : 3
+                columnSpacing: 0
+                rowSpacing: 12
 
-                // ── Buttons via Repeater ───────────────────────
-                RowLayout {
-                    id: contentRow
-                    Layout.alignment: Qt.AlignHCenter
-                    spacing: 8
+                Repeater {
+                    model: ListModel {
+                        id: actions
+                        ListElement { btnLabel: "Lock";      btnAction: "lock";      dangerous: false }
+                        ListElement { btnLabel: "Suspend";   btnAction: "suspend";   dangerous: false }
+                        ListElement { btnLabel: "Hibernate"; btnAction: "hibernate"; dangerous: false }
+                        ListElement { btnLabel: "Restart";   btnAction: "reboot";    dangerous: true }
+                        ListElement { btnLabel: "Shut down"; btnAction: "shutdown";  dangerous: true }
+                        ListElement { btnLabel: "Log out";   btnAction: "logout";    dangerous: true }
+                    }
 
-                    Repeater {
-                        model: ListModel {
-                            id: actions
-                            ListElement { btnIcon: "\uE2FA"; btnLabel: "Lock";     btnAction: "lock";     dangerous: false }
-                            ListElement { btnIcon: "\uE330"; btnLabel: "Suspend";  btnAction: "suspend";  dangerous: false }
-                            ListElement { btnIcon: "\uE5AA"; btnLabel: "Hibernate";btnAction: "hibernate";dangerous: false }
-                            ListElement { btnIcon: "\uE094"; btnLabel: "Reboot";   btnAction: "reboot";   dangerous: true  }
-                            ListElement { btnIcon: "\uE3DA"; btnLabel: "Shutdown"; btnAction: "shutdown"; dangerous: true  }
-                            ListElement { btnIcon: "\uE42A"; btnLabel: "Logout";   btnAction: "logout";   dangerous: true  }
+                    delegate: Item {
+                        id: button
+                        required property string btnAction
+                        required property string btnLabel
+                        required property bool dangerous
+                        required property int index
+                        readonly property bool selected: root.currentIndex === index
+                        readonly property color tint: dangerous ? Colors.urgent : Colors.accent
+
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        implicitHeight: 76
+                        Accessible.role: Accessible.Button
+                        Accessible.name: btnLabel
+                        Accessible.onPressAction: root.activate(index)
+
+                        ColumnLayout {
+                            anchors.centerIn: parent
+                            spacing: 12
+
+                            IconImage {
+                                Layout.alignment: Qt.AlignHCenter
+                                source: "icons/" + (button.btnAction === "suspend" ? "moon" : button.btnAction) + ".svg"
+                                sourceSize: Qt.size(24, 24)
+                                color: button.selected ? button.tint : Colors.fg
+                                Behavior on color { ColorAnimation { duration: 100 } }
+                            }
+
+                            Text {
+                                Layout.alignment: Qt.AlignHCenter
+                                text: button.btnLabel
+                                font.family: "Inter"
+                                font.pixelSize: Config.tinyFontSize
+                                color: button.selected ? button.tint : Colors.dim
+                                Behavior on color { ColorAnimation { duration: 100 } }
+                            }
                         }
 
-                        delegate: PowerButton {
-                            required property string btnIcon
-                            required property string btnLabel
-                            required property bool dangerous
-                            required property int index
-
-                            icon: btnIcon
-                            label: btnLabel
-                            isDanger: dangerous
-                            isSelected: root.currentIndex === index
-                            isConfirmTarget: isSelected && root.confirming
-                            onHovered: root.currentIndex = index
-                            onClicked: root.activate(index)
+                        MouseArea {
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onEntered: root.currentIndex = button.index
+                            onClicked: root.activate(button.index)
                         }
                     }
                 }
             }
-        }
-    }
-
-    // ── PowerButton inline component ──────────────────────────────
-    component PowerButton: Item {
-        id: btn
-        required property string label
-        required property string icon
-        property bool isDanger: false
-        property bool isSelected: false
-        property bool isConfirmTarget: false
-
-        signal clicked()
-        signal hovered()
-
-        implicitWidth: 88
-        implicitHeight: 88
-
-        Rectangle {
-            anchors.fill: parent
-            anchors.margins: 4
-            radius: Config.softRadius
-            color: btn.isConfirmTarget
-                   ? Qt.rgba(Colors.urgent.r, Colors.urgent.g, Colors.urgent.b, 0.2)
-                   : (btn.isSelected
-                       ? (btn.isDanger
-                           ? Qt.rgba(Colors.urgent.r, Colors.urgent.g, Colors.urgent.b, 0.16)
-                           : Qt.rgba(Colors.accent.r, Colors.accent.g, Colors.accent.b, 0.16))
-                       : "transparent")
-            border.width: btn.isConfirmTarget ? 1 : 0
-            border.color: Colors.urgent
-            Behavior on color { ColorAnimation { duration: 100 } }
-        }
-
-        ColumnLayout {
-            anchors.centerIn: parent
-            spacing: 10
 
             Text {
-                Layout.alignment: Qt.AlignHCenter
-                text: btn.icon
-                font.family: "Phosphor-Fill"
-                font.pixelSize: 26
-                color: btn.isSelected
-                       ? (btn.isDanger ? Colors.urgent : Colors.accent)
-                       : Colors.dim
-                Behavior on color { ColorAnimation { duration: 100 } }
-            }
-
-            Text {
-                Layout.alignment: Qt.AlignHCenter
-                text: btn.isConfirmTarget ? "Confirm?" : btn.label
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 12
+                visible: root.confirming
+                text: "Select again to confirm   ·   Esc to cancel"
+                font.family: "Inter"
                 font.pixelSize: Config.tinyFontSize
-                font.bold: btn.isConfirmTarget
-                color: btn.isConfirmTarget ? Colors.urgent
-                       : (btn.isSelected ? Colors.fg : Colors.dim)
-                Behavior on color { ColorAnimation { duration: 100 } }
+                color: Colors.fg
             }
-        }
-
-        MouseArea {
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onEntered: btn.hovered()
-            onClicked: btn.clicked()
         }
     }
 }

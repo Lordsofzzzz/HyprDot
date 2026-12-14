@@ -6,6 +6,7 @@
 
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls.impl
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
@@ -89,7 +90,7 @@ PanelWindow {
     // ── Search ─────────────────────────────────────────────────
     property int currentIndex: 0
     readonly property int maxRows: 6
-    readonly property int rowHeight: 44
+    readonly property int rowHeight: 48
 
     function score(name, q) {
         const n = name.toLowerCase()
@@ -136,6 +137,7 @@ PanelWindow {
             contentItem.opacity = 1
             input.text = ""
             currentIndex = 0
+            list.positionViewAtBeginning()
             input.forceActiveFocus()
         }
     }
@@ -156,7 +158,7 @@ PanelWindow {
         Rectangle {
             anchors.centerIn: parent
             width: Math.min(480, parent.width - 24)
-            height: col.implicitHeight + 28
+            height: col.implicitHeight + 48
             radius: Config.squareRadius
             color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.denseGlassOpacity)
             border.width: 1
@@ -170,60 +172,60 @@ PanelWindow {
                     left: parent.left
                     right: parent.right
                     top: parent.top
-                    margins: 14
+                    topMargin: 24
+                    leftMargin: 32
+                    rightMargin: 32
                 }
-                spacing: 8
+                spacing: 14
 
                 // ── Search box ─────────────────────────────────
-                Rectangle {
+                RowLayout {
                     Layout.fillWidth: true
-                    implicitHeight: 50
-                    radius: Config.squareRadius
-                    color: Config.surface
+                    Layout.preferredHeight: 40
+                    spacing: 16
 
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 12
-                        anchors.rightMargin: 12
-                        spacing: 10
+                    IconImage {
+                        source: "icons/search.svg"
+                        sourceSize: Qt.size(20, 20)
+                        color: Colors.dim
+                    }
+
+                    TextInput {
+                        id: input
+                        Accessible.name: "Search apps"
+                        font.family: "Inter"
+                        Layout.fillWidth: true
+                        color: Colors.fg
+                        font.pixelSize: Config.fontSize
+                        selectionColor: Colors.accent
+                        selectedTextColor: Colors.bg
+                        clip: true
+                        cursorDelegate: Rectangle { width: 2; color: Colors.accent }
 
                         Text {
-                            text: "\uE30C"   // Phosphor magnifying-glass
-                            font.family: "Phosphor-Fill"
-                            font.pixelSize: 16
+                            visible: !input.displayText
+                            x: 4
+                            text: "Search apps"
                             color: Colors.dim
+                            font: input.font
                         }
 
-                        TextInput {
-                            id: input
-                            Layout.fillWidth: true
-                            color: Colors.fg
-                            font.pixelSize: Config.fontSize
-                            selectionColor: Colors.accent
-                            clip: true
-                            cursorDelegate: Rectangle { width: 2; color: Colors.accent }
+                        onTextChanged: {
+                            root.currentIndex = 0
+                            list.positionViewAtBeginning()
+                        }
 
-                            Text {
-                                visible: input.text === ""
-                                text: "Search"
-                                color: Colors.dim
-                                font: input.font
-                            }
-
-                            onTextChanged: root.currentIndex = 0
-
-                            Keys.onEscapePressed: root.requestClose()
-                            Keys.onDownPressed: root.move(1)
-                            Keys.onUpPressed: root.move(-1)
-                            Keys.onTabPressed: root.move(1)
-                            Keys.onBacktabPressed: root.move(-1)
-                            Keys.onReturnPressed: root.launch(root.results[root.currentIndex])
-                            Keys.onEnterPressed: root.launch(root.results[root.currentIndex])
-                            Keys.onPressed: function(e) {
-                                if (e.modifiers & Qt.ControlModifier) {
-                                    if (e.key === Qt.Key_J) { root.move(1); e.accepted = true }
-                                    else if (e.key === Qt.Key_K) { root.move(-1); e.accepted = true }
-                                }
+                        Keys.onEscapePressed: root.requestClose()
+                        Keys.onDownPressed: root.move(1)
+                        Keys.onUpPressed: root.move(-1)
+                        Keys.onTabPressed: root.move(1)
+                        Keys.onBacktabPressed: root.move(-1)
+                        Keys.onReturnPressed: root.launch(root.results[root.currentIndex])
+                        Keys.onEnterPressed: root.launch(root.results[root.currentIndex])
+                        Keys.onPressed: function(e) {
+                            if (e.modifiers & Qt.ControlModifier) {
+                                if (e.key === Qt.Key_J) { root.move(1); e.accepted = true }
+                                else if (e.key === Qt.Key_K) { root.move(-1); e.accepted = true }
                             }
                         }
                     }
@@ -233,81 +235,67 @@ PanelWindow {
                 ListView {
                     id: list
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Math.max(1, Math.min(count, root.maxRows)) * (root.rowHeight + spacing) - spacing
+                    Layout.preferredHeight: Math.max(1, Math.min(count, root.maxRows)) * root.rowHeight
                     clip: true
-                    spacing: 2
                     interactive: count > root.maxRows
                     model: ScriptModel { values: root.results }
                     currentIndex: root.currentIndex
 
-                    delegate: Rectangle {
+                    Text {
+                        visible: list.count === 0
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: 36
+                        text: "No matching apps"
+                        font.family: "Inter"
+                        font.pixelSize: Config.smallFontSize
+                        color: Colors.dim
+                    }
+
+                    delegate: Item {
                         id: row
                         required property var modelData
                         required property int index
                         readonly property bool selected: index === root.currentIndex
-
                         width: ListView.view.width
                         height: root.rowHeight
-                        radius: Config.squareRadius
-                        color: selected
-                               ? Qt.rgba(Colors.accent.r, Colors.accent.g, Colors.accent.b, 0.16)
-                               : "transparent"
-                        Behavior on color { ColorAnimation { duration: 100 } }
 
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: 10
-                            anchors.rightMargin: 10
-                            spacing: 12
+                            spacing: 16
 
-                            Rectangle {
-                                implicitWidth: 32
-                                implicitHeight: 32
-                                radius: Config.squareRadius
-                                color: Config.surface
-
-                                Image {
-                                    anchors.centerIn: parent
-                                    width: 24
-                                    height: 24
-                                    sourceSize: Qt.size(24, 24)
-                                    smooth: true
-                                    source: Quickshell.iconPath(row.modelData.icon, "application-x-executable")
-                                }
+                            Image {
+                                Layout.preferredWidth: 20
+                                Layout.preferredHeight: 20
+                                sourceSize: Qt.size(20, 20)
+                                source: Quickshell.iconPath(row.modelData.icon, "application-x-executable")
                             }
 
                             Text {
                                 Layout.fillWidth: true
                                 text: row.modelData.name
                                 elide: Text.ElideRight
-                                font.pixelSize: Config.fontSize
-                                color: row.selected ? Colors.fg : Colors.dim
+                                textFormat: Text.PlainText
+                                font.family: "Inter"
+                                font.pixelSize: Config.smallFontSize
+                                color: row.selected ? Colors.accent : Colors.fg
                                 Behavior on color { ColorAnimation { duration: 100 } }
                             }
 
-                            Text {
+                            IconImage {
                                 visible: row.selected
-                                text: "\u21B5"
-                                font.pixelSize: Config.tinyFontSize
-                                color: Colors.dim
+                                source: "icons/enter.svg"
+                                sourceSize: Qt.size(16, 16)
+                                color: Colors.accent
                             }
                         }
 
                         MouseArea {
                             anchors.fill: parent
                             hoverEnabled: true
-                            onEntered: root.currentIndex = row.index
+                            onPositionChanged: root.currentIndex = row.index
                             onClicked: root.launch(row.modelData)
                         }
                     }
-                }
-
-                Text {
-                    visible: list.count === 0
-                    Layout.alignment: Qt.AlignHCenter
-                    text: "No matches"
-                    font.pixelSize: Config.fontSize
-                    color: Colors.dim
                 }
             }
         }
