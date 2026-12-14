@@ -2,19 +2,20 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell.Io
 import Quickshell.Services.UPower
+import "../services"
 import "../"
 
 ColumnLayout {
     id: root
     spacing: 18
 
-    readonly property var dev: UPower.displayDevice
+    readonly property var dev: BatteryStatus.dev
     readonly property var batteries: UPower.devices.values.filter(d => d.ready && d.isLaptopBattery && d.isPresent)
     readonly property var pack: batteries.length === 1 ? batteries[0] : null
     readonly property string base: pack?.nativePath ? "/sys/class/power_supply/" + pack.nativePath + "/" : ""
-    readonly property int percent: Math.round((dev?.percentage ?? 0) * 100)
-    readonly property bool charging: dev?.state === UPowerDeviceState.Charging
-    readonly property bool discharging: dev?.state === UPowerDeviceState.Discharging
+    readonly property int percent: BatteryStatus.pct
+    readonly property bool charging: BatteryStatus.charging
+    readonly property bool discharging: BatteryStatus.discharging
     readonly property real seconds: charging ? dev.timeToFull : discharging ? dev.timeToEmpty : 0
     readonly property int minutes: Math.ceil(seconds / 60)
     readonly property int limit: Number(threshold.text()) || 0
@@ -23,11 +24,13 @@ ColumnLayout {
     FileView {
         id: threshold
         path: root.base ? root.base + "charge_control_end_threshold" : ""
+        blockLoading: true
         printErrors: false
     }
     FileView {
         id: counter
         path: root.base ? root.base + "cycle_count" : ""
+        blockLoading: true
         printErrors: false
     }
 
@@ -88,8 +91,29 @@ ColumnLayout {
         value: String(root.cycles)
     }
     Reading {
-        visible: (root.charging || root.discharging) && Math.abs(root.dev.changeRate) >= 0.05
+        visible: BatteryStatus.powerText !== ""
         label: root.charging ? "Charging power" : "Power draw"
-        value: Math.abs(root.dev?.changeRate ?? 0).toFixed(1) + " W"
+        value: BatteryStatus.powerText
+    }
+    Sparkline {
+        id: power
+        Layout.fillWidth: true
+        implicitHeight: 36
+        visible: BatteryStatus.powerText !== ""
+        metric: "watts"
+        samples: []
+        maximum: Math.max(1, ...samples.map(s => s.watts)) * 1.1
+
+        Timer {
+            running: power.visible
+            interval: 1000
+            repeat: true
+            triggeredOnStart: true
+            onTriggered: {
+                const time = Date.now() / 1000
+                const history = power.samples.filter(s => time - s.time <= 30 && s.charging === root.charging)
+                power.samples = history.concat({ time, charging: root.charging, watts: BatteryStatus.watts })
+            }
+        }
     }
 }

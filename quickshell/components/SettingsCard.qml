@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic
 import QtQuick.Controls.impl
+import Quickshell
 import Quickshell.Io
 import Quickshell.Networking
 import Quickshell.Bluetooth
@@ -26,7 +27,16 @@ Rectangle {
     readonly property var player: players.includes(chosenPlayer) ? chosenPlayer
         : players.find(p => p.isPlaying) ?? players[0]
 
+    // Discover cards before opening System so the panel can size itself immediately.
+    Process {
+        readonly property string config: Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config"
+        command: ["bash", config + "/scripts/system-stats", "cards"]
+        running: true
+        stdout: StdioCollector { id: inventory }
+    }
+
     property string page: ""
+    property Item currentView: body
     property Item opener: null
 
     function batterySuffix(device) {
@@ -37,7 +47,10 @@ Rectangle {
     function showPage(title, button) {
         opener = button
         page = title
-        if (title === "Battery") {
+        // Measure the new layout before the window sees the previous page size.
+        details.ensurePolished()
+        currentView = details
+        if (title === "Battery" || title === "System") {
             backButton.forceActiveFocus(Qt.OtherFocusReason)
             return
         }
@@ -50,6 +63,10 @@ Rectangle {
     }
 
     function back() {
+        if (page === "System" && info.item?.selection) {
+            info.item.leave()
+            return
+        }
         details.error = ""
         details.attempt = null
         if (details.managed) {
@@ -61,12 +78,13 @@ Rectangle {
             devices.forceActiveFocus()
             return
         }
+        currentView = body
         page = ""
         if (opener?.visible) opener.forceActiveFocus(Qt.TabFocusReason)
         else root.forceActiveFocus()
     }
 
-    implicitHeight: (page ? details.implicitHeight : body.implicitHeight) + 2 * body.y
+    implicitHeight: currentView.implicitHeight + 2 * body.y
     color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.denseGlassOpacity)
     border.color: Config.glassBorder
     radius: Config.squareRadius
@@ -171,7 +189,7 @@ Rectangle {
 
     ColumnLayout {
         id: body
-        visible: !root.page
+        visible: root.currentView === body
         x: 44; y: 40
         width: parent.width - 2 * x
         spacing: 36
@@ -219,13 +237,10 @@ Rectangle {
                 onClicked: NightLight.enabled = !onState
             }
             Tile {
-                id: batteryTile
-                visible: BatteryStatus.present
-                text: "Battery"
-                detail: BatteryStatus.pct + "%"
-                symbol: BatteryStatus.symbol
-                tint: BatteryStatus.critical ? Colors.urgent : BatteryStatus.accented ? Colors.accent : Colors.fg
-                onClicked: root.showPage(text, batteryTile)
+                id: systemTile
+                text: "System"
+                symbol: "activity"
+                onClicked: root.showPage(text, systemTile)
             }
         }
         ColumnLayout {
@@ -492,7 +507,7 @@ Rectangle {
             }
         }
 
-        visible: !!root.page
+        visible: root.currentView === details
         x: body.x; y: body.y
         width: body.width
         spacing: 22
@@ -510,8 +525,15 @@ Rectangle {
             }
             LabelText {
                 Layout.fillWidth: true
-                text: details.managed?.name || details.prompt?.name || root.page
+                text: root.page === "System" ? info.item?.heading || root.page
+                    : details.managed?.name || details.prompt?.name || root.page
                 font.weight: Font.Medium
+            }
+            LabelText {
+                visible: root.page === "System" && !info.item?.selection
+                text: visible ? info.item?.uptime ?? "" : ""
+                color: Colors.dim
+                font.pixelSize: Config.tinyFontSize
             }
             AbstractButton {
                 id: scanButton
@@ -651,14 +673,19 @@ Rectangle {
 
         Loader {
             Layout.fillWidth: true
-            active: root.page === "Battery"
-            visible: active
-            source: "BatteryDetails.qml"
+            id: info
+            onLoaded: if (root.page === "System") {
+                item.sample(inventory.text)
+                item.opened.connect(() => backButton.forceActiveFocus(Qt.OtherFocusReason))
+            }
+            visible: !!item
+            source: root.page === "System" ? "SystemDetails.qml"
+                : root.page === "Battery" ? "BatteryDetails.qml" : ""
         }
 
         ListView {
             id: devices
-            visible: root.page !== "Battery" && root.page !== "Night light" && !details.prompt && !details.managed
+            visible: !info.item && root.page !== "Night light" && !details.prompt && !details.managed
             Binding {
                 target: root.wifi ?? null
                 property: "scannerEnabled"
@@ -836,7 +863,7 @@ Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: Math.min(3, Math.max(count, 1)) * 68
             clip: true
-            model: visible ? Pipewire.nodes.values.filter(n => n.audio && n.isStream && n.isSink) : []
+            model: devices.output ? Pipewire.nodes.values.filter(n => n.audio && n.isStream && n.isSink) : []
             PwObjectTracker { objects: mixer.model }
             LabelText {
                 visible: !mixer.count

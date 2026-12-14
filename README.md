@@ -188,9 +188,25 @@ choose a device or network. With keyboard focus on an icon, use
 `Shift+F10` or the Menu key. Use arrows and Enter to select, then Escape to
 go back or close the panel.
 
-Click the battery in Quick Settings or the top bar to see charge status, health,
-charge limit, cycle count, estimated time and power when available. Back
-returns to Quick Settings. The battery view only reads system data.
+Click the activity waveform beside Night Light to open System. Select Battery
+for charge status, health, charge limit, cycle count, estimated time and power
+when available. The top-bar battery opens the same details directly.
+The Battery row shows watts flowing into (+) or out of (−) the battery.
+Battery details graph the last 30 seconds of readings while open.
+
+The monitor samples once per second while open. Waveforms show the last
+30 seconds. Each detected Intel, AMD or NVIDIA DRM card gets its own row.
+Intel awake time measures time outside RC6 deep sleep. AMD utilization,
+temperature and VRAM depend on driver support. NVIDIA readings require
+`nvidia-smi` and an active GPU. CPU temperature uses thermal zones or
+supported hardware sensors. Battery readings require UPower.
+Storage covers the home filesystem. Network rates combine physical interfaces.
+
+Select a resource row or the network speeds to open its details. Back or
+Escape returns to the overview. CPU usage is grouped by physical core.
+GPU details include VRAM, power and clocks when available. The network
+graph shows download speed. Storage I/O uses the backing device counters.
+Advanced readings are collected only for the selected resource.
 
 Click the coffee cup to pause idle locking and screen blanking. A filled
 cup appears in the top bar until you toggle it off or restart QuickShell.

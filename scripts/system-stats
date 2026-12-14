@@ -1,0 +1,147 @@
+#!/usr/bin/env bash
+# One snapshot. Only collect additional readings for the selected resource.
+export LC_ALL=C
+detail=${1:-}
+# Inventory skips the snapshot and all driver queries.
+# Keep each DRM card separate, including laptops with two GPUs of the same vendor.
+for card in /sys/class/drm/card[0-9]*; do
+    dev=$card/device
+    [[ -r $card/dev && -r $dev/vendor ]] || continue
+    id=${card##*/}
+    case $(<"$dev/vendor") in
+        0x8086) vendor=Intel ;;
+        0x1002) vendor=AMD ;;
+        0x10de) vendor=NVIDIA ;;
+        *) continue ;;
+    esac
+    state=unknown
+    [[ -r $dev/power/runtime_status ]] && read -r state < "$dev/power/runtime_status"
+    echo "card $id $vendor $state"
+    [[ $detail == cards ]] && continue
+    if [[ $detail == "$id" ]] && command -v udevadm >/dev/null; then
+        udevadm info -q property -p "$dev" | awk -F= '/^ID_MODEL_FROM_DATABASE=/ {print "model",$2}'
+    fi
+    # Avoid waking a sleeping GPU for telemetry.
+    [[ $state == suspended || $state == suspending ]] && continue
+    case $vendor in
+        Intel)
+            if [[ -r $card/power/rc6_residency_ms && -r $card/power/rc6_enable && $(<"$card/power/rc6_enable") != 0 ]]; then
+                echo "$id NaN NaN $(<"$card/power/rc6_residency_ms")"
+            fi
+            freq=$card/gt/gt0/rps_act_freq_mhz
+            [[ $detail == "$id" && -r $freq ]] && echo "clock $(<"$freq")" ;;
+        AMD)
+            busy=NaN temp=NaN
+            [[ -r $dev/gpu_busy_percent ]] && read -r busy < "$dev/gpu_busy_percent"
+            for hw in "$dev"/hwmon/hwmon*; do
+                [[ -r $hw/temp1_input ]] || continue
+                read -r raw < "$hw/temp1_input" || continue
+                temp=$((raw / 1000))
+                break
+            done
+            echo "$id $busy $temp"
+            if [[ $detail == "$id" && -r $dev/mem_info_vram_used && -r $dev/mem_info_vram_total ]]; then
+                read -r used < "$dev/mem_info_vram_used" && read -r total < "$dev/mem_info_vram_total" &&
+                    echo "video $((used / 1048576)) $((total / 1048576))"
+            fi ;;
+        NVIDIA)
+            [[ $state == active ]] && command -v nvidia-smi >/dev/null || continue
+            slot=$(readlink -f "$dev")
+            fields=utilization.gpu,temperature.gpu
+            [[ $detail == "$id" ]] && fields+=,memory.used,memory.total,power.draw,clocks.gr,clocks.mem,name
+            timeout 1 nvidia-smi --id="${slot##*/}" --query-gpu="$fields" --format=csv,noheader,nounits |
+                awk -v id="$id" -F', *' 'NF>=2 {
+                    for(i=1;i<=NF && i<=7;i++) if ($i !~ /^[0-9.]+$/) $i="NaN"
+                    print id,$1,$2
+                    if (NF==8) {print "video",$3,$4,$5,$6,$7; print "model",$8}
+                }' ;;
+    esac
+done
+[[ $detail == cards ]] && exit 0
+
+echo "detail $detail"
+read -r uptime _ < /proc/uptime
+read -r _ user nice system idle wait irq soft steal _ < /proc/stat
+echo "time $uptime"
+echo "cpu $((user + nice + system + irq + soft + steal)) $((idle + wait))"
+awk '/^MemTotal:/ { total=$2 } /^MemAvailable:/ { print "ram",total-$2,total; exit }' /proc/meminfo
+
+cpu_temp() {
+    local zone hw sensor label
+    for zone in /sys/class/thermal/thermal_zone*; do
+        [[ -r $zone/type && -r $zone/temp ]] || continue
+        case $(<"$zone/type") in
+            x86_pkg_temp|cpu-thermal|cpu_thermal|soc_thermal) cat "$zone/temp" && return ;;
+        esac
+    done
+    for hw in /sys/class/hwmon/hwmon*; do
+        [[ -r $hw/name ]] || continue
+        case $(<"$hw/name") in
+            coretemp|k10temp|zenpower)
+                for sensor in "$hw"/temp*_label; do
+                    [[ -r $sensor ]] || continue
+                    label=$(<"$sensor")
+                    case $label in
+                        "Package id "*|Tdie) cat "${sensor%_label}_input" && return ;;
+                    esac
+                done
+                [[ -r $hw/temp1_input ]] && cat "$hw/temp1_input" && return ;;
+        esac
+    done
+}
+if temp=$(cpu_temp 2>/dev/null) && [[ $temp =~ ^-?[0-9]+$ ]]; then
+    echo "temp $temp"
+fi
+
+rx=0 tx=0
+for net in /sys/class/net/*; do
+    [[ -e $net/device ]] || continue
+    read -r received < "$net/statistics/rx_bytes" || continue
+    read -r sent < "$net/statistics/tx_bytes" || continue
+    ((rx += received))
+    ((tx += sent))
+    if [[ $detail == net && $(<"$net/operstate") == up ]]; then
+        iface=${net##*/}
+        ip -o addr show dev "$iface" scope global | awk 'NR==1 {split($4,a,"/"); print "address",$2,a[1]}'
+    fi
+done
+echo "net $rx $tx"
+df -k --output=used,size,avail "$HOME" | awk 'NR==2 {print "disk",$1,$2,$3}'
+
+case $detail in
+    cpu)
+        # Group logical threads by package and physical core before computing deltas.
+        awk '
+            FNR==NR {
+                if ($1=="processor") id=$3
+                if ($1=="model" && $2=="name" && !model) {sub(/^[^:]*: /,""); model=$0}
+                if ($1=="cpu" && $2=="MHz") {mhz+=$4; threads++}
+                if ($1=="physical") package=$4
+                if ($1=="core" && $2=="id") core[id]=package ":" $4
+                next
+            }
+            /^cpu[0-9]+ / {
+                id=substr($1,4)+0
+                key=(id in core) ? core[id] : id
+                if (!(key in indexOf)) indexOf[key]=++count
+                n=indexOf[key]
+                busy[n]+=$2+$3+$4+$7+$8+$9
+                idle[n]+=$5+$6
+            }
+            END {
+                print "model",model
+                if (threads) print "clock",mhz/threads,threads
+                printf "cores"
+                for (i=1;i<=count;i++) printf " %.0f %.0f",busy[i],idle[i]
+                print ""
+            }' /proc/cpuinfo /proc/stat ;;
+    ram)
+        awk '/^Cached:/ {cache=$2} /^SwapTotal:/ {total=$2} /^SwapFree:/ {print "memory",cache,total-$2,total}' /proc/meminfo ;;
+    disk)
+        read -r fs dev < <(findmnt -nro FSTYPE,MAJ:MIN -T "$HOME")
+        echo "fs $fs"
+        if [[ -r /sys/dev/block/$dev/stat ]]; then
+            read -r _ _ reads _ _ _ writes _ < "/sys/dev/block/$dev/stat"
+            echo "io $reads $writes"
+        fi ;;
+esac

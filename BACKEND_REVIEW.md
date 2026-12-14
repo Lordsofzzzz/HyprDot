@@ -108,3 +108,37 @@ UPower reports health on the physical battery as a percentage, while the display
 The Quick Settings battery shortcut shares status and icon selection with the top bar. Verified the percentage, opening the Battery page and returning focus with real UPower data offscreen.
 
 Review follow-up. Pending charge now uses the level icon while the charging bolt is reserved for active charging. Verified focus on Back and return to the battery shortcut. All changed QML files parsed with qmlformat. Rechecked simulated Bluetooth, saved Wi-Fi and media seeking after cleanup.
+
+### System monitor
+
+Checked actual CPU, Intel RC6, NVIDIA, memory, storage and network counters offscreen. Intel awake time includes idle time outside deep sleep. Simulated 40 samples and verified the 30-second window, suspended GPU state, both mouse buttons, Shift+F10 and unload on Back. The live shell reloaded successfully.
+
+### Resource details
+
+Verified all six pages offscreen using host readings, including NVIDIA power, clocks and VRAM, per-core CPU deltas, disk counters and network interface data. Back and Escape returned to the selected row with history retained. The sampler omits advanced fields outside their page. Network totals combine physical interfaces and the graph follows download throughput.
+
+Navigation flicker came from the panel shrinking before the first detail sample. CPU measured 378 → 217 → 371 px. With StackLayout the panel stayed at 378 px across all six resources and Back in offscreen tests with host data.
+
+### Quick Settings navigation sizing
+
+Measured the loader and rendered frames across Settings. Measuring the destination layout before switching prevents a transient 184 px device-list height. Battery now reads its two local sysfs values before first layout, removing the 206 → 241 px jump. Verified with host data offscreen, simulated Wi-Fi and Bluetooth subviews, changing media, two and three mixer streams, and all six resource views. Actual content changes such as new scan results can still resize lists.
+
+### Settings crossfade
+
+Removed the crossfade and animated resize after testing. Page switches are instant. Destination measurement and stable resource page sizing remain in place.
+
+### System shortcut
+
+The waveform replaces the battery tile in Quick Settings. One click opens System, where the Battery row reuses the top-bar details view. Verified navigation, charge percentage and health offscreen with UPower.
+
+### Battery power
+
+Verified the live On hold state and simulated both directions at 12.4 W. The graph samples UPower while Battery details are visible.
+
+### Resource monitor portability
+
+Replaced fixed GPU rows with DRM detection for Intel, AMD and NVIDIA. Settings reads the inventory before System opens to keep the panel height stable. Temperature falls back to CPU thermal zones and coretemp, k10temp or zenpower. Missing detail readings are omitted.
+
+Verified live Intel and NVIDIA readings, stable panel height and navigation through seven resources offscreen. Simulated a single AMD GPU, a second suspended AMD card, k10temp and missing DRM and thermal paths. AMD hardware remains unverified. Both live QuickShell instances reloaded successfully.
+
+Keyboard focus uses the accent colour on resource labels and network rates. The full-row fill is gone.
