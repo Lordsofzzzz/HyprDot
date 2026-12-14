@@ -38,7 +38,7 @@ Rectangle {
         opener = button
         page = title
         if (title === "Battery") {
-            backButton.forceActiveFocus(Qt.TabFocusReason)
+            backButton.forceActiveFocus(Qt.OtherFocusReason)
             return
         }
         if (title === "Night light") {
