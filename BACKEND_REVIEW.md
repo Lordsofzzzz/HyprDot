@@ -10,7 +10,7 @@ Reviewed 2026-12-13 against the working tree at 0215201 including the three loca
 | 2 | components/NetworkWidget.qml 10–17 | Low. The first connected device wins. Every non-Wi-Fi type maps to Ethernet. Check both enumeration orders with wired and wireless active. Choose a priority and explicitly match [DeviceType.Wired](https://quickshell.org/docs/master/types/Quickshell.Networking/DeviceType/). This indicates link state only. |
 | 3 | components/AudioWidget.qml 12–27 | Low. A missing sink falls back to the low-volume icon. Bluetooth detection and volume thresholds are duplicated in Osd.qml 29–41. Test disconnect, mute and Bluetooth handoff before sharing the icon logic. |
 | 4 | components/MicMuteWidget.qml 12–15 | No defect found. The muted indicator waits for a ready source. PipeWire tracking for both audio widgets lives in Osd.qml 51–53. Preserve it if making the OSD optional. Check switching microphones while muted. |
-| 5 | components/BacklightWidget.qml 25–31 | Low. Each wheel event becomes one step regardless of magnitude. Compare a touchpad with a detented wheel before changing sensitivity. Writes are queued by #18. |
+| 5 | Top bar brightness | Retired the bar widget and its wheel handler. Quick Settings and keyboard shortcuts still control brightness. |
 | 6 | components/BatteryWidget.qml 10–39 | Low. Missing display device maps to urgent 0% and the row stays visible. Hide the row when no battery is present. Test a desktop and a laptop at low charge. |
 | 7 | components/ClockWidget.qml 11–14, 51–55 | No defect found. Minute clock and a signal to #20. Check midnight and click toggling on both monitors. |
 | 8 | components/Workspaces.qml 19–27, 55–57 | Low. Global focus bypasses the monitor filter. Focus workspace 5 on one monitor and inspect both bars. If local focus is intended, use each monitor's active workspace. Test rapid clicks while the shared hyprctl process is busy. |
@@ -68,3 +68,13 @@ Node tests of extracted QML handlers passed for startup at zero, repeated and in
 Found Quickshell 0.3.2, Qt tools and Lua in the host Nix store. Bash and Lua syntax checks passed. Ran the autostart shell block against a temporary config with wallpaper, dconf, Hyprland and full shell commands stubbed. Quickshell ran the picker offscreen with a Qt Window substituted for the Wayland panel and shortcuts removed. First login previewed the first palette, applied the second on confirmation and generated Colors.qml. Normal restore skipped the picker. Moving the wallpaper reopened the picker with the saved palette highlighted. Missing and stalled palette scripts reported errors. Missing images produced no saved selection.
 
 The offscreen environment lacked IPC and font configuration. qmllint could not resolve the Quickshell panel backend, global shortcut and local singleton metadata. Live Wayland display, focus, shortcuts and the full desktop handoff remain unverified.
+
+### Palette reapplication
+
+All four bundled palettes generated six outputs each in isolated repo and live configs with desktop commands stubbed. The live Ash files matched the repo render. After editing the active Turquoise accent in a temporary copy and selecting Turquoise again, the previous live script updated Hyprlock but left both GTK files and Quickshell stale until restore. The live script now matches the repo version, which refreshes all affected files.
+
+### Shell icon consistency
+
+Quick Settings uses 20 themed SVGs. Speaker mute now uses the same diagonal slash as Wi-Fi off, Bluetooth off and microphone mute. Verified the main slider and mixer offscreen with simulated streams. The OSD now shares the same SVGs with extra variants for headphones, volume and brightness. All nine OSD states rendered offscreen with simulated inputs. The bar now uses themed SVGs for status icons and shows a text-only clock and date. An outlined fan distinguishes disconnected Wi-Fi from a disabled radio. Verified 15 status variants and seven battery examples offscreen.
+
+Only notification fallbacks still use Phosphor. Power actions use themed SVGs with no individual button backgrounds. Launcher search and Return now use themed SVGs. Calendar navigation uses text chevrons. Application and tray artwork should retain their native identities. Reviewed repo and live QML, without exercising hardware transitions.
