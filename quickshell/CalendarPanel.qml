@@ -18,32 +18,7 @@ PanelWindow {
 
     required property NotificationService notifs
 
-    // ── Interface (same contract as PowerMenu) ─────────────────
     visible: false
-    signal requestClose()
-    signal requestToggle()
-
-    onRequestToggle: root.toggle()
-    onRequestClose: root.close()
-
-    function toggle() {
-        if (closing) {
-            closing = false
-            closeAnim.stop()
-            contentItem.opacity = 1
-        } else if (visible) {
-            close()
-        } else {
-            visible = true
-        }
-    }
-
-    function close() {
-        if (!visible && !closing) return
-        if (closing) return
-        closing = true
-        closeAnim.start()
-    }
 
     anchors {
         top: true
@@ -62,37 +37,18 @@ PanelWindow {
     HyprlandFocusGrab {
         windows: [root]
         active: root.visible
-        onCleared: root.requestClose()
+        onCleared: root.visible = false
     }
 
     GlobalShortcut {
         name: "calendar"
         description: "Toggle calendar and notifications"
-        onPressed: root.toggle()
+        onPressed: root.visible = !root.visible
     }
 
     Connections {
         target: Panels
-        function onToggleCalendar() { root.toggle() }
-    }
-
-    // ── Animation state (same fade-out as the other overlays) ──
-    property bool closing: false
-
-    SequentialAnimation {
-        id: closeAnim
-        NumberAnimation {
-            target: root
-            property: "contentItem.opacity"
-            to: 0
-            duration: Config.animationDuration
-        }
-        ScriptAction {
-            script: {
-                root.closing = false
-                root.visible = false
-            }
-        }
+        function onToggleCalendar() { root.visible = !root.visible }
     }
 
     // ── Calendar state ─────────────────────────────────────────
@@ -146,7 +102,6 @@ PanelWindow {
     onVisibleChanged: {
         Panels.calendarOpen = visible
         if (visible) {
-            contentItem.opacity = 1
             viewYear = clk.date.getFullYear()
             viewMonth = clk.date.getMonth()
             keys.forceActiveFocus()
@@ -156,7 +111,7 @@ PanelWindow {
     Item {
         id: keys
         focus: true
-        Keys.onEscapePressed: root.requestClose()
+        Keys.onEscapePressed: root.visible = false
         Keys.onLeftPressed: root.shiftMonth(-1)
         Keys.onRightPressed: root.shiftMonth(1)
     }
@@ -164,7 +119,7 @@ PanelWindow {
     // ── Click-outside backdrop ─────────────────────────────────
     MouseArea {
         anchors.fill: parent
-        onClicked: root.requestClose()
+        onClicked: root.visible = false
 
         // ── Card ───────────────────────────────────────────────
         Rectangle {

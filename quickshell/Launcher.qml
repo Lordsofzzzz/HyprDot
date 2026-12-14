@@ -15,32 +15,7 @@ import "."
 PanelWindow {
     id: root
 
-    // ── Interface (same contract as PowerMenu) ─────────────────
     visible: false
-    signal requestClose()
-    signal requestToggle()
-
-    onRequestToggle: root.toggle()
-    onRequestClose: root.close()
-
-    function toggle() {
-        if (closing) {
-            closing = false
-            closeAnim.stop()
-            contentItem.opacity = 1
-        } else if (visible) {
-            close()
-        } else {
-            visible = true
-        }
-    }
-
-    function close() {
-        if (!visible && !closing) return
-        if (closing) return
-        closing = true
-        closeAnim.start()
-    }
 
     anchors {
         top: true
@@ -59,32 +34,13 @@ PanelWindow {
     HyprlandFocusGrab {
         windows: [root]
         active: root.visible
-        onCleared: root.requestClose()
+        onCleared: root.visible = false
     }
 
     GlobalShortcut {
         name: "launcher"
         description: "Toggle launcher"
-        onPressed: root.toggle()
-    }
-
-    // ── Animation state (same fade-out as PowerMenu) ───────────
-    property bool closing: false
-
-    SequentialAnimation {
-        id: closeAnim
-        NumberAnimation {
-            target: root
-            property: "contentItem.opacity"
-            to: 0
-            duration: Config.animationDuration
-        }
-        ScriptAction {
-            script: {
-                root.closing = false
-                root.visible = false
-            }
-        }
+        onPressed: root.visible = !root.visible
     }
 
     // ── Search ─────────────────────────────────────────────────
@@ -127,14 +83,13 @@ PanelWindow {
     }
 
     function launch(entry) {
-        if (!entry || closing) return
+        if (!entry || !visible) return
         entry.execute()
-        root.requestClose()
+        root.visible = false
     }
 
     onVisibleChanged: {
         if (visible) {
-            contentItem.opacity = 1
             input.text = ""
             currentIndex = 0
             list.positionViewAtBeginning()
@@ -152,7 +107,7 @@ PanelWindow {
     // ── Click-outside backdrop ─────────────────────────────────
     MouseArea {
         anchors.fill: parent
-        onClicked: root.requestClose()
+        onClicked: root.visible = false
 
         // ── Card ───────────────────────────────────────────────
         Rectangle {
@@ -215,7 +170,7 @@ PanelWindow {
                             list.positionViewAtBeginning()
                         }
 
-                        Keys.onEscapePressed: root.requestClose()
+                        Keys.onEscapePressed: root.visible = false
                         Keys.onDownPressed: root.move(1)
                         Keys.onUpPressed: root.move(-1)
                         Keys.onTabPressed: root.move(1)

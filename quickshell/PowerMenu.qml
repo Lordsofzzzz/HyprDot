@@ -14,33 +14,7 @@ import "."
 PanelWindow {
     id: root
 
-    // ── Interface ──────────────────────────────────────────────
     visible: false
-    signal requestClose()
-    signal requestToggle()
-
-    onRequestToggle: root.toggle()
-    onRequestClose: root.close()
-
-    function toggle() {
-        if (closing) {
-            closing = false
-            closeAnim.stop()
-            contentItem.opacity = 1
-        } else if (visible) {
-            close()
-        } else {
-            visible = true
-        }
-    }
-
-    function close() {
-        if (!visible && !closing) return
-        if (closing) return
-        confirming = false
-        closing = true
-        closeAnim.start()
-    }
 
     anchors {
         top: true
@@ -60,13 +34,13 @@ PanelWindow {
         id: focusGrab
         windows: [root]
         active: root.visible
-        onCleared: root.requestClose()
+        onCleared: root.visible = false
     }
 
     GlobalShortcut {
         name: "powermenu"
         description: "Toggle powermenu"
-        onPressed: root.toggle()
+        onPressed: root.visible = !root.visible
     }
 
     Process {
@@ -85,26 +59,7 @@ PanelWindow {
 
     function run(cmd) {
         proc.exec(["sh", "-c", cmd])
-        root.requestClose()
-    }
-
-    // ── Animation state ────────────────────────────────────
-    property bool closing: false
-
-    SequentialAnimation {
-        id: closeAnim
-        NumberAnimation {
-            target: root
-            property: "contentItem.opacity"
-            to: 0
-            duration: Config.animationDuration
-        }
-        ScriptAction {
-            script: {
-                root.closing = false
-                root.visible = false
-            }
-        }
+        root.visible = false
     }
 
     // ── Keyboard navigation state ──────────────────────────────
@@ -117,7 +72,7 @@ PanelWindow {
     }
 
     function activate(index) {
-        if (closing || !visible) return
+        if (!visible) return
         currentIndex = index
         const action = actions.get(index)
         if (action.dangerous && !confirming) {
@@ -143,7 +98,7 @@ PanelWindow {
             if (root.confirming) {
                 root.confirming = false
             } else {
-                root.requestClose()
+                root.visible = false
             }
         }
         Keys.onLeftPressed: root.move(-1)
@@ -159,7 +114,6 @@ PanelWindow {
 
     onVisibleChanged: {
         if (visible) {
-            contentItem.opacity = 1
             currentIndex = 0
             confirming = false
             focusCatcher.forceActiveFocus()
@@ -169,7 +123,7 @@ PanelWindow {
     // ── Transparent click-outside backdrop ─────────────────
     MouseArea {
         anchors.fill: parent
-        onClicked: root.requestClose()
+        onClicked: root.visible = false
 
         Rectangle {
             id: card
