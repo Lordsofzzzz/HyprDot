@@ -16,7 +16,7 @@ Item {
     RowLayout {
         id: layout
         anchors.centerIn: parent
-        spacing: Config.tightSpacing
+        spacing: 6
 
         Text {
             text: "\uE108"
@@ -34,15 +34,9 @@ Item {
         }
 
         Text {
-            text: "•"
-            color: Colors.dim
-            font.family: "Inter"
-            font.pixelSize: Config.smallFontSize
-        }
-
-        Text {
+            Layout.leftMargin: 4
             text: Qt.formatDateTime(sysclock.date, "ddd MMM dd")
-            color: Colors.fg
+            color: Colors.dim
             font.family: "Inter"
             font.pixelSize: Config.tinyFontSize
         }

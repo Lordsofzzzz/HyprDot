@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Io
+import QtQuick.Controls.impl
 import Quickshell.Wayland
 import Quickshell.Services.Pipewire
 import "../"
@@ -41,11 +41,11 @@ Scope {
         var vol   = sink.audio.volume
         var pct   = Math.round(vol * 100)
         var bt    = sink.name ? sink.name.indexOf("bluez") === 0 : false  // Bluetooth headphones
-        var icon  = muted    ? "\uE45C"
-                  : bt       ? "\uE2A6"
-                  : pct < 34 ? "\uE44E"
-                  : pct < 67 ? "\uE44C"
-                  :            "\uE44A"
+        var icon  = muted    ? "volume-off"
+                  : bt       ? "headphones"
+                  : pct < 34 ? "volume-low"
+                  : pct < 67 ? "volume"
+                  :            "volume-high"
         showOsd(icon, muted ? "mute" : pct + "%", muted ? 0 : vol)
     }
 
@@ -53,7 +53,7 @@ Scope {
         var source = Pipewire.defaultAudioSource
         if (!source || !source.audio) return
         var muted = source.audio.muted
-        showOsd(muted ? "\uE328" : "\uE326", muted ? "mic off" : "mic on", muted ? 0 : 1)
+        showOsd(muted ? "mic-off" : "mic", muted ? "mic off" : "mic on", muted ? 0 : 1)
     }
 
     PwObjectTracker {
@@ -77,7 +77,7 @@ Scope {
     Connections {
         target: BrightnessService
         function onChanged(pct) {
-            var icon = pct < 34 ? "\uE474" : "\uE472"
+            var icon = pct < 34 ? "brightness-low" : "brightness"
             showOsd(icon, pct + "%", pct / 100)
         }
     }
@@ -116,12 +116,10 @@ Scope {
                     }
                     spacing: 12
 
-                    Text {
-                        text:             root.osdIcon
-                        font.family:      "Phosphor-Fill"
-                        font.pixelSize:   18
-                        color:            root.osdProgress > 0 ? Colors.accent : Colors.dim
-                        verticalAlignment: Text.AlignVCenter
+                    IconImage {
+                        source: "../icons/" + root.osdIcon + ".svg"
+                        sourceSize: Qt.size(18, 18)
+                        color: root.osdProgress > 0 ? Colors.accent : Colors.dim
                     }
 
                     Rectangle {

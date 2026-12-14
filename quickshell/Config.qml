@@ -4,10 +4,10 @@ import QtQuick
 import Quickshell
 
 Singleton {
-    readonly property int barHeight: 28
+    readonly property int barHeight: 34
     readonly property int barRadius: 0
     readonly property int barOuterMargin: 0
-    readonly property int barInnerMargin: 8
+    readonly property int barInnerMargin: 16
     readonly property real barOpacity: 0.78
 
     readonly property int panelRadius: 16
@@ -21,7 +21,7 @@ Singleton {
 
     readonly property int spacing: 8
     readonly property int tightSpacing: 4
-    readonly property int looseSpacing: 8
+    readonly property int looseSpacing: 14
 
     readonly property int fontSize: 16
     readonly property int smallFontSize: 14

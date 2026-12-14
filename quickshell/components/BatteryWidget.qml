@@ -16,19 +16,15 @@ RowLayout {
 
     visible: !!dev && dev.ready && dev.isPresent
 
-    Text {
-        font.family: "Phosphor-Fill"
-        font.pixelSize: Config.fontSize
-        text: charging ? "\uE0BC"
-            : full || pct >= 90 ? "\uE7C4"
-            : critical ? "\uE0CA"
-            : pct < 35 ? "\uE7BE"
-            : pct < 65 ? "\uE7C0"
-            : "\uE7C2"
+    BarIcon {
+        symbol: charging ? "battery-charging"
+              : full || pct >= 90 ? "battery-full"
+              : critical ? "battery-critical"
+              : pct < 35 ? "battery-low"
+              : pct < 65 ? "battery-half" : "battery-high"
         color: critical ? Colors.urgent
              : charging || full || pct < 30 || hover.hovered ? Colors.accent
              : Colors.fg
-        Behavior on color { ColorAnimation { duration: 100 } }
     }
 
     Text {

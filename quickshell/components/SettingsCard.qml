@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic
+import QtQuick.Controls.impl
 import Quickshell.Networking
 import Quickshell.Bluetooth
 import Quickshell.Services.Pipewire
@@ -69,15 +70,10 @@ Rectangle {
         elide: Text.ElideRight
     }
 
-    component Glyph: Text {
-        font.family: "Phosphor-Fill"
-        font.pixelSize: 20
-        color: Colors.fg
-    }
-
     component IconKey: AbstractButton {
         id: key
         property color tint: Colors.fg
+        property int iconSize: 20
         property string devicePage: ""
         property string detail: ""
         Accessible.description: detail
@@ -106,11 +102,13 @@ Rectangle {
             radius: Config.softRadius
             color: key.visualFocus ? Config.surface : "transparent"
         }
-        contentItem: Glyph {
-            text: key.symbol
-            color: key.hovered ? Colors.accent : key.tint
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
+        contentItem: Item {
+            IconImage {
+                anchors.centerIn: parent
+                sourceSize: Qt.size(key.iconSize, key.iconSize)
+                source: "../icons/" + key.symbol + ".svg"
+                color: key.hovered ? Colors.accent : key.tint
+            }
         }
     }
 
@@ -127,7 +125,9 @@ Rectangle {
 
     component Level: RowLayout {
         id: level
-        property string symbol: audioNode?.muted ? "\uE45C" : "\uE44A"
+        property string symbol: audioNode?.muted ? "volume-off"
+                              : percent < 34 ? "volume-low"
+                              : percent < 67 ? "volume" : "volume-high"
         required property string label
         property int percent: Math.round((audioNode?.volume ?? 0) * 100)
         property var audioNode: null
@@ -193,7 +193,7 @@ Rectangle {
                 visible: !!root.wifi
                 devicePage: "Wi-Fi"
                 text: "Wi-Fi"
-                symbol: onState ? "\uE4EA" : "\uE4F2"
+                symbol: onState ? "wifi" : "wifi-off"
                 onState: Networking.wifiEnabled
                 detail: onState ? root.network?.name || "On" : "Off"
                 onClicked: Networking.wifiEnabled = !onState
@@ -202,14 +202,14 @@ Rectangle {
                 visible: !!root.adapter
                 devicePage: "Bluetooth"
                 text: "Bluetooth"
-                symbol: root.device ? "\uE0DC" : "\uE0DA"
+                symbol: !onState ? "bluetooth-off" : root.device ? "bluetooth-connected" : "bluetooth"
                 onState: root.adapter?.enabled ?? false
                 detail: !onState ? "Off" : root.device ? root.device.name + root.batterySuffix(root.device) : "On"
                 onClicked: root.adapter.enabled = !onState
             }
             Tile {
                 text: "Do not disturb"
-                symbol: "\uE330"
+                symbol: onState ? "moon-filled" : "moon"
                 onState: root.notifications.doNotDisturb
                 detail: onState ? "On" : "Off"
                 onClicked: root.notifications.doNotDisturb = !onState
@@ -218,7 +218,7 @@ Rectangle {
                 visible: !!root.mic
                 devicePage: "Audio input"
                 text: "Microphone"
-                symbol: onState ? "\uE328" : "\uE326"
+                symbol: onState ? "mic-off" : "mic"
                 onState: root.mic?.muted ?? false
                 detail: onState ? "Muted" : "Gain " + Math.round((root.mic?.volume ?? 0) * 100) + "%"
                 onClicked: root.mic.muted = !onState
@@ -235,7 +235,7 @@ Rectangle {
                 audioNode: root.audio ?? null
                 IconKey {
                     text: "Mixer"
-                    symbol: "\uE432"
+                    symbol: "mixer"
                     tint: Colors.dim
                     onClicked: root.showDevices("Audio mixer", this)
                 }
@@ -243,7 +243,7 @@ Rectangle {
             Level {
                 visible: BrightnessService.available
                 label: "Brightness"
-                symbol: "\uE472"
+                symbol: "brightness"
                 percent: BrightnessService.pct
                 onSetLevel: value => BrightnessService.setPercent(value)
                 Item { implicitWidth: 36 }
@@ -277,18 +277,18 @@ Rectangle {
                 }
             }
             IconKey {
-                symbol: "\uE42E"; text: "Previous"
+                symbol: "previous"; text: "Previous"
                 enabled: root.player?.canGoPrevious ?? false
                 onClicked: root.player.previous()
             }
             IconKey {
-                symbol: root.player?.isPlaying ? "\uE39E" : "\uE3D0"
+                symbol: root.player?.isPlaying ? "pause" : "play"
                 text: root.player?.isPlaying ? "Pause" : "Play"
                 enabled: root.player?.canTogglePlaying ?? false
                 onClicked: root.player.togglePlaying()
             }
             IconKey {
-                symbol: "\uE430"; text: "Next"
+                symbol: "next"; text: "Next"
                 enabled: root.player?.canGoNext ?? false
                 onClicked: root.player.next()
             }
@@ -349,8 +349,12 @@ Rectangle {
         spacing: 22
 
         RowLayout {
+            spacing: 0
             IconKey {
-                symbol: "\uE138"
+                symbol: "back"
+                topPadding: 2
+                iconSize: 18
+                tint: Colors.dim
                 text: "Back"
                 onClicked: root.back()
             }
@@ -366,7 +370,7 @@ Rectangle {
             visible: root.page === "Audio input" && !!root.mic
             Layout.fillWidth: true
             label: "Microphone gain"
-            symbol: root.mic?.muted ? "\uE328" : "\uE326"
+            symbol: root.mic?.muted ? "mic-off" : "mic"
             audioNode: root.mic ?? null
             LabelText {
                 text: parent.percent + "%"

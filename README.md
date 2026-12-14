@@ -95,10 +95,9 @@ quickshell/
     ├── Workspaces.qml     # workspace indicators — dynamic visibility
     ├── WindowTitle.qml    # active Hyprland window title
     ├── ClockWidget.qml    # date/time display
-    ├── AudioWidget.qml    # PipeWire volume icon + percentage
+    ├── AudioWidget.qml    # PipeWire volume and headphone states
     ├── MicMuteWidget.qml  # mic mute indicator (hidden when unmuted)
     ├── BatteryWidget.qml  # UPower battery with charge thresholds
-    ├── BacklightWidget.qml# brightnessctl read/write + udev monitor (scroll to adjust)
     ├── BluetoothWidget.qml# adapter state icon (on/connected/off)
     ├── NetworkWidget.qml  # Wi-Fi / ethernet status icon
     ├── Osd.qml            # on-screen display for volume, mic, brightness

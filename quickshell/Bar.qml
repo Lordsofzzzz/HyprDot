@@ -43,13 +43,17 @@ PanelWindow {
                 bottom: parent.bottom
                 leftMargin: Config.barInnerMargin
             }
-            spacing: Config.spacing
+            spacing: Config.looseSpacing
 
-            Workspaces { screen: bar.screen; Layout.alignment: Qt.AlignVCenter }
-            WindowTitle { Layout.alignment: Qt.AlignVCenter }
+            Workspaces { id: workspaces; screen: bar.screen; Layout.alignment: Qt.AlignVCenter }
+            WindowTitle {
+                Layout.alignment: Qt.AlignVCenter
+                Layout.maximumWidth: Math.max(0, Math.min(300, clock.x - leftSection.x - workspaces.width - 2 * leftSection.spacing))
+            }
         }
 
         ClockWidget {
+            id: clock
             anchors.centerIn: parent
         }
 
@@ -61,12 +65,15 @@ PanelWindow {
                 bottom: parent.bottom
                 rightMargin: Config.barInnerMargin
             }
-            spacing: Config.spacing
+            spacing: Config.looseSpacing
 
             RowLayout {
-                spacing: Config.looseSpacing
+                id: tray
+                visible: trayItems.count > 0
+                spacing: 10
                 Layout.alignment: Qt.AlignVCenter
                 Repeater {
+                    id: trayItems
                     model: SystemTray.items
                     delegate: Image {
                         required property SystemTrayItem modelData
@@ -92,34 +99,22 @@ PanelWindow {
             }
 
             Rectangle {
+                visible: tray.visible
                 Layout.alignment: Qt.AlignVCenter
-                width: 2
-                height: 16
-                color: Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.12)
+                width: 1
+                height: 14
+                color: Config.glassBorder
             }
 
             RowLayout {
-                spacing: Config.spacing
+                spacing: Config.looseSpacing
                 TapHandler { onTapped: Panels.toggleQuickSettings(bar.screen) }
                 BluetoothWidget { Layout.alignment: Qt.AlignVCenter }
                 NetworkWidget { Layout.alignment: Qt.AlignVCenter }
 
-                Rectangle {
-                    Layout.alignment: Qt.AlignVCenter
-                    width: 2; height: 16
-                    color: Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.12)
-                }
-
                 AudioWidget { Layout.alignment: Qt.AlignVCenter }
                 MicMuteWidget { Layout.alignment: Qt.AlignVCenter }
 
-                Rectangle {
-                    Layout.alignment: Qt.AlignVCenter
-                    width: 2; height: 16
-                    color: Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.12)
-                }
-
-                BacklightWidget { Layout.alignment: Qt.AlignVCenter }
                 BatteryWidget { Layout.alignment: Qt.AlignVCenter }
             }
         }

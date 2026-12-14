@@ -1,16 +1,10 @@
 import QtQuick
-import Quickshell
 import Quickshell.Services.Pipewire
 import "../"
 
-Text {
+BarIcon {
+    readonly property var mic: Pipewire.defaultAudioSource
+    visible: !!mic?.ready && !!mic?.audio?.muted
+    symbol: "mic-off"
     color: Colors.urgent
-    font.family: "Phosphor-Fill"
-    font.pixelSize: Config.fontSize
-    text: "\uE328"
-
-    property var source: Pipewire.defaultAudioSource
-    property bool muted: source && source.ready && source.audio ? source.audio.muted : false
-
-    visible: muted
 }

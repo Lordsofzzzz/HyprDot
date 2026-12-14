@@ -1,32 +1,15 @@
 import QtQuick
-import Quickshell
+import QtQuick.Layouts
 import Quickshell.Networking
-import "../"
 
-Item {
-    implicitWidth: label.implicitWidth
-    implicitHeight: label.implicitHeight
+BarIcon {
+    sourceSize: symbol === "wifi" ? Qt.size(18, 18) : Qt.size(16, 16)
+    Layout.margins: symbol === "wifi" ? 0 : 1
 
-    property string netState: {
-        var result = "none"
-        Networking.devices.values.forEach(dev => {
-            if (dev.connected && result === "none") {
-                result = dev.type === DeviceType.Wifi ? "wifi" : "eth"
-            }
-        })
-        return result
-    }
+    readonly property var devices: Networking.devices.values
+    readonly property var activeDevice: devices.find(device => device.connected)
 
-    Text {
-        id: label
-        font.family: "Phosphor-Fill"
-        font.pixelSize: Config.fontSize
-        color: hover.hovered ? Colors.accent : Colors.fg
-        text: netState === "wifi" ? "\uE4EA"
-            : netState === "eth"  ? "\uEDDE"
-            :                       "\uE4F2"
-        Behavior on color { ColorAnimation { duration: 100 } }
-    }
-
-    HoverHandler { id: hover }
+    symbol: activeDevice ? (activeDevice.type === DeviceType.Wifi ? "wifi" : "ethernet")
+          : Networking.wifiEnabled && devices.some(device => device.type === DeviceType.Wifi)
+            ? "wifi-disconnected" : "wifi-off"
 }
