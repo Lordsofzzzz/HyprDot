@@ -1,55 +1,39 @@
-// Notification icon shared by the toast and the calendar panel list.
-// Real app icon first, then a Phosphor glyph picked by app name.
-// Critical notifications always use the warning glyph in the urgent color.
-
 import QtQuick
+import QtQuick.Controls.impl
 import Quickshell
 import Quickshell.Services.Notifications
 import "../"
 
 Item {
     id: root
-
     property string appIcon: ""
     property string appName: ""
     property int urgency: NotificationUrgency.Normal
     property int iconSize: 16
-
     readonly property bool critical: urgency === NotificationUrgency.Critical
-    readonly property string path: appIcon === ""
-        ? ""
-        : (appIcon.startsWith("/") ? "file://" + appIcon : Quickshell.iconPath(appIcon, true))
-    readonly property bool useImage: !critical && path !== ""
-
-    readonly property string glyph: {
-        const name = appName.toLowerCase()
-        if (critical)                                         return "\uE4E0"
-        if (name.includes("discord"))                         return "\uE61A"
-        if (name.includes("firefox") || name.includes("chrome")) return "\uE0F4"
-        if (name.includes("telegram"))                        return "\uE398"
-        if (name.includes("spotify"))                         return "\uE66E"
-        if (name.includes("terminal") || name.includes("kitty")) return "\uE548"
-        return "\uE0CE"
-    }
 
     implicitWidth: iconSize
     implicitHeight: iconSize
 
     Image {
+        id: app
         anchors.fill: parent
-        visible: root.useImage
-        source: root.useImage ? root.path : ""
         sourceSize: Qt.size(root.iconSize, root.iconSize)
         fillMode: Image.PreserveAspectFit
-        smooth: true
+        source: {
+            if (root.critical) return ""
+            if (!root.appIcon) return root.appName ? Quickshell.iconPath(root.appName.toLowerCase(), true) : ""
+            if (root.appIcon.startsWith("/")) return "file://" + root.appIcon
+            if (root.appIcon.startsWith("file:")) return root.appIcon
+            return Quickshell.iconPath(root.appIcon, true)
+        }
     }
 
-    Text {
+    IconImage {
         anchors.centerIn: parent
-        visible: !root.useImage
-        text: root.glyph
+        visible: app.status !== Image.Ready
+        sourceSize: Qt.size(root.iconSize, root.iconSize)
+        source: root.critical ? "../icons/warning.svg" : "../icons/notification.svg"
         color: root.critical ? Colors.urgent : Colors.accent
-        font.family: "Phosphor-Fill"
-        font.pixelSize: root.iconSize
     }
 }
