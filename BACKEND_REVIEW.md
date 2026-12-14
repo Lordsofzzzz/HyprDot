@@ -23,7 +23,7 @@ Reviewed 2026-12-13 against the working tree at 0215201 including the three loca
 |---|---|---|
 | 11 | components/Osd.qml 58–81 | Fixed in BrightnessService. Initial and duplicate readings no longer trigger the brightness overlay. |
 | 12 | components/NotificationPopup.qml 175–183 | Fixed in working tree. Server advertises plain text, matching popup and history. |
-| 13 | components/NotifIcon.qml 18–22, 38–50 | Low. A nonempty image path hides the glyph even when loading fails. Test a missing absolute path and show the fallback on Image.Error. |
+| 13 | components/NotifIcon.qml 18–22, 38–50 | Fixed. The fallback stays visible until the app icon loads. Verified a missing absolute path offscreen. |
 | 14 | CalendarPanel.qml 376–377 | Fixed in working tree. History preserves literal angle brackets and folds newlines into spaces. |
 | 15 | PowerMenu.qml 71–88, 118–156, 200–206 | Low. Confirmation and repeat protection are present. Command failure closes the panel and goes only to logs. Test with a stub returning failure and surface the error. No power actions executed. |
 | 16 | Launcher.qml 94–145, 213–222 | Low. Input edits reset selection, but removing applications externally can leave the index beyond the results. Launch safely returns on a missing entry. Clamp when results shrink. Test removing the last selected app in a fixture. |
@@ -77,4 +77,34 @@ All four bundled palettes generated six outputs each in isolated repo and live c
 
 Quick Settings uses 20 themed SVGs. Speaker mute now uses the same diagonal slash as Wi-Fi off, Bluetooth off and microphone mute. Verified the main slider and mixer offscreen with simulated streams. The OSD now shares the same SVGs with extra variants for headphones, volume and brightness. All nine OSD states rendered offscreen with simulated inputs. The bar now uses themed SVGs for status icons and shows a text-only clock and date. An outlined fan distinguishes disconnected Wi-Fi from a disabled radio. Verified 15 status variants and seven battery examples offscreen.
 
-Only notification fallbacks still use Phosphor. Power actions use themed SVGs with no individual button backgrounds. Launcher search and Return now use themed SVGs. Calendar navigation uses text chevrons. Application and tray artwork should retain their native identities. Reviewed repo and live QML, without exercising hardware transitions.
+The notification bell and warning SVGs replace the last Phosphor glyphs. Power actions use themed SVGs with no individual button backgrounds. Launcher search and Return now use themed SVGs. Calendar navigation uses text chevrons. Application and tray artwork should retain their native identities. Reviewed repo and live QML, without exercising hardware transitions.
+
+### Bluetooth management
+
+Simulated devices passed discovery, pairing, cancellation, trust and confirmed removal checks. Closing the panel required explicitly stopping the scan timer. Verified cleanup on close and with an accelerated timeout. Physical pairing and PIN prompts remain untested.
+
+### Saved Wi-Fi networks
+
+QuickShell handles forgetting saved networks. The connected network reads IPv4 once via nmcli when details open. Verified the address view against NetworkManager. Tested confirmation, cancellation and removal with a simulated network and reran the Bluetooth checks.
+
+### Stereo balance and audio routing
+
+Verified channel order on the live PipeWire output without writing volume. Simulated reversed channels, full pan, centering, silence, mono and switching between two outputs. Balance only applies to stereo front-left and front-right pairs.
+
+### Media seeking
+
+Offscreen Qt input tests with a simulated player covered clicking, dragging, keyboard seeking, unknown duration and non-seekable streams. Changing tracks during a drag initially left a stale thumb position. Verified that release now restores the new track position without seeking.
+
+A simulated loss of seek capability, position support or duration after a click hid the bar. Retaining duration for the last seek on the same player and track kept it visible through all three conditions. Five subsequent seeks passed. The exact signal change in Zen remains unconfirmed.
+
+### Night Light
+
+Verified host hyprsunset 0.4.0 and live shell reload. Offscreen tests used stand-in commands to verify toggle, temperature updates and re-enabling at the chosen temperature. Actual display warmth remains untested.
+
+### Battery details
+
+UPower reports health on the physical battery as a percentage, while the display device supplies aggregate charge as a fraction. The page reads the optional charge threshold and cycle counter from sysfs when opened. Verified the rendered values against BAT1 and tested battery and adjacent clicks plus Back offscreen. The live shell reloaded successfully.
+
+The Quick Settings battery shortcut shares status and icon selection with the top bar. Verified the percentage, opening the Battery page and returning focus with real UPower data offscreen.
+
+Review follow-up. Pending charge now uses the level icon while the charging bolt is reserved for active charging. Verified focus on Back and return to the battery shortcut. All changed QML files parsed with qmlformat. Rechecked simulated Bluetooth, saved Wi-Fi and media seeking after cleanup.

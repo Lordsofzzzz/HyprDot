@@ -6,8 +6,9 @@ import Quickshell
 // Shared overlay state so widgets and popups can talk without wiring props.
 Singleton {
     signal toggleCalendar()
-    signal toggleQuickSettings(var output)
+    signal toggleQuickSettings(var output, string page)
     property bool quickSettingsOpen: false
+    property bool keepAwake: false
 
     // True while the calendar + notifications panel is on screen.
     // Toasts hide while it is open (new items show in the panel list instead).

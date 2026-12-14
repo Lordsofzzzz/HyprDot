@@ -21,6 +21,12 @@ PanelWindow {
     color: "transparent"
     WlrLayershell.namespace: "quickshell-bar"
 
+    // Keep the inhibitor on a persistent surface when Quick Settings closes.
+    IdleInhibitor {
+        window: bar
+        enabled: Panels.keepAwake
+    }
+
     Rectangle {
         id: barBg
         anchors {
@@ -108,14 +114,23 @@ PanelWindow {
 
             RowLayout {
                 spacing: Config.looseSpacing
-                TapHandler { onTapped: Panels.toggleQuickSettings(bar.screen) }
+                TapHandler {
+                    onTapped: point => Panels.toggleQuickSettings(bar.screen,
+                        battery.visible && point.position.x >= battery.x ? "Battery" : "")
+                }
+                BarIcon {
+                    visible: Panels.keepAwake
+                    symbol: "coffee-filled"
+                    color: Colors.accent
+                    Layout.alignment: Qt.AlignVCenter
+                }
                 BluetoothWidget { Layout.alignment: Qt.AlignVCenter }
                 NetworkWidget { Layout.alignment: Qt.AlignVCenter }
 
                 AudioWidget { Layout.alignment: Qt.AlignVCenter }
                 MicMuteWidget { Layout.alignment: Qt.AlignVCenter }
 
-                BatteryWidget { Layout.alignment: Qt.AlignVCenter }
+                BatteryWidget { id: battery; Layout.alignment: Qt.AlignVCenter }
             }
         }
     }

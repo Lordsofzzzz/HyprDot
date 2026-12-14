@@ -13,7 +13,7 @@ PanelWindow {
     visible: false
     onVisibleChanged: Panels.quickSettingsOpen = visible
     exclusiveZone: -1
-    implicitWidth: 480
+    implicitWidth: 540
     implicitHeight: card.implicitHeight
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Overlay
@@ -34,9 +34,10 @@ PanelWindow {
 
     Connections {
         target: Panels
-        function onToggleQuickSettings(output) {
+        function onToggleQuickSettings(output, page) {
             if (!panel.visible) panel.screen = output
             panel.visible = !panel.visible
+            if (panel.visible && page) card.item.showPage(page, null)
         }
     }
 

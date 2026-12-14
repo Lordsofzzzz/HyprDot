@@ -29,6 +29,7 @@ Hyprland dotfiles — the repo lives directly at `~/.config`, no symlink manager
 - [grim](https://sr.ht/~emersion/grim/) + [slurp](https://github.com/emersion/slurp) — screenshots
 - [wpctl](https://github.com/PipeWire/wireplumber) — audio control
 - [brightnessctl](https://github.com/Hummer12007/brightnessctl) — backlight control
+- [hyprsunset](https://github.com/hyprwm/hyprsunset) — Night Light in Quick Settings
 - [playerctl](https://github.com/altdesktop/playerctl) — MPRIS media control
 - A [Nerd Font](https://www.nerdfonts.com/) (e.g. FiraCode Nerd Font)
 
@@ -181,21 +182,50 @@ SUPER is the Windows/Mod4 key.
 
 ### Quick settings
 
-Open with `SUPER+A` or click the status icons. Scroll over either slider to
+Open with `SUPER+A` or click the status icons. Scroll over any slider to
 adjust it. Right-click the speaker, microphone, Bluetooth or Wi-Fi icon to
 choose a device or network. With keyboard focus on an icon, use
 `Shift+F10` or the Menu key. Use arrows and Enter to select, then Escape to
 go back or close the panel.
 
-Select **Mixer** beside the volume slider to adjust or mute individual
-playback streams. Apps with multiple streams can appear more than once.
+Click the battery in Quick Settings or the top bar to see charge status, health,
+charge limit, cycle count, estimated time and power when available. Back
+returns to Quick Settings. The battery view only reads system data.
 
-Right-click the microphone to adjust the default input gain from 0 to 100%.
-Click the microphone icon beside the slider to mute or unmute.
+Click the coffee cup to pause idle locking and screen blanking. A filled
+cup appears in the top bar until you toggle it off or restart QuickShell.
+Manual locking still works.
+
+Click the sunset beside the coffee cup to toggle Night Light. Right-click it
+to choose 2500–6500 K. QuickShell starts hyprsunset on demand, so leave it
+out of autostart. The temperature resets to 4000 K when QuickShell restarts.
+
+Speaker volume and microphone gain sit side by side above the brightness
+slider. Click either audio icon to mute or unmute it. Right-click the
+speaker to open output selection and the per-app mixer. Apps with multiple
+playback streams can appear more than once.
+Device lists open on the current default and stay open after selection.
+Stereo outputs include a balance slider. **Center** restores both channels
+to the louder channel’s level. At zero volume, raise the volume first.
 
 The Wi-Fi list shows signal strength and connection status. Select a new
 protected network, enter its password and press Enter. Escape cancels.
 New enterprise networks require setup outside Quick Settings.
+Use the chevron or Right arrow on a saved network to see security and signal
+strength. The connected network also shows its IPv4 address via nmcli.
+Select **Forget**, then **Confirm forget** to remove the saved connection.
+
+Right-click Bluetooth and select **Scan** to find nearby devices. Scanning
+stops after 30 seconds or when you leave the list. Select an unpaired
+device to pair, or select it again while pairing to cancel. Devices that
+require a PIN or passkey need a Bluetooth pairing agent.
+
+Select a paired device to connect or disconnect. Use its chevron or the
+Right arrow key to manage trust or forget the device. Forget requires a
+second click to confirm.
 
 The media row appears when a player is available. Scroll over the title to
 switch players or click it to raise the player if supported.
+For seekable tracks with a known duration, click or drag the bar below the
+controls. Hover to see elapsed and total time. Arrow keys seek by one second
+when the bar has focus.
