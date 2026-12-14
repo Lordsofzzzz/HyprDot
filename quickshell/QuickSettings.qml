@@ -13,7 +13,7 @@ PanelWindow {
     visible: false
     onVisibleChanged: Panels.quickSettingsOpen = visible
     exclusiveZone: -1
-    implicitWidth: 512
+    implicitWidth: 480
     implicitHeight: card.implicitHeight
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Overlay

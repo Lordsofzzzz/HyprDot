@@ -184,9 +184,19 @@ SUPER is the Windows/Mod4 key.
 
 Open with `SUPER+A` or click the status icons. Scroll over either slider to
 adjust it. Right-click the speaker, microphone, Bluetooth or Wi-Fi icon to
-choose a device or saved network. With keyboard focus on an icon, use
+choose a device or network. With keyboard focus on an icon, use
 `Shift+F10` or the Menu key. Use arrows and Enter to select, then Escape to
 go back or close the panel.
+
+Select **Mixer** beside the volume slider to adjust or mute individual
+playback streams. Apps with multiple streams can appear more than once.
+
+Right-click the microphone to adjust the default input gain from 0 to 100%.
+Click the microphone icon beside the slider to mute or unmute.
+
+The Wi-Fi list shows signal strength and connection status. Select a new
+protected network, enter its password and press Enter. Escape cancels.
+New enterprise networks require setup outside Quick Settings.
 
 The media row appears when a player is available. Scroll over the title to
 switch players or click it to raise the player if supported.
