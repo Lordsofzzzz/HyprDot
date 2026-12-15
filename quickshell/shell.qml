@@ -17,6 +17,7 @@ import "services"
 import "."
 
 ShellRoot {
+    Component.onCompleted: NightLight.applySchedule()
     Osd {}
     NotificationService { id: notificationService }
     NotificationPopup { notifications: notificationService }

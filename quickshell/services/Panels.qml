@@ -8,7 +8,9 @@ Singleton {
     signal toggleCalendar()
     signal toggleQuickSettings(var output, string page)
     property bool quickSettingsOpen: false
-    property bool keepAwake: false
+    property alias keepAwake: awake.active
+    TimedToggle { id: awake }
+    readonly property alias awakeTimer: awake
 
     // True while the calendar + notifications panel is on screen.
     // Toasts hide while it is open (new items show in the panel list instead).

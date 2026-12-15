@@ -208,18 +208,26 @@ GPU details include VRAM, power and clocks when available. The network
 graph shows download speed. Storage I/O uses the backing device counters.
 Advanced readings are collected only for the selected resource.
 
-Click the coffee cup to pause idle locking and screen blanking. A filled
-cup appears in the top bar until you toggle it off or restart QuickShell.
-Manual locking still works.
+Click the coffee cup for Keep Awake or the moon for Do Not Disturb.
+Right-click either icon to choose 15 minutes, 30 minutes, 1 hour, 2 hours
+or **Until turned off**. Hover to see the remaining time. Both timers keep
+running after Settings closes and reset when QuickShell restarts.
+Keep Awake pauses idle locking and screen blanking. The top bar shows a
+filled cup while active. Manual locking still works.
 
-Click the sunset beside the coffee cup to toggle Night Light. Right-click it
-to choose 2500–6500 K. QuickShell starts hyprsunset on demand, so leave it
-out of autostart. The temperature resets to 4000 K when QuickShell restarts.
+Click the sunset to toggle Night Light. Right-click to adjust the temperature
+(2500–6500 K) or enable **Daily schedule**. Edit the start and end in local
+24-hour time and press Enter. The default window is 20:00–07:00. A manual
+toggle lasts until the next scheduled change. QuickShell saves the schedule
+and temperature in `~/.config/hyprdot-night-light.ini` and starts hyprsunset
+on demand, so leave it out of autostart.
 
 Speaker volume and microphone gain sit side by side above the brightness
 slider. Click either audio icon to mute or unmute it. Right-click the
 speaker to open output selection and the per-app mixer. Apps with multiple
 playback streams can appear more than once.
+Right-click the microphone to select an input and see its live level.
+The meter disconnects when the microphone is muted or you leave Audio input.
 Device lists open on the current default and stay open after selection.
 Stereo outputs include a balance slider. **Center** restores both channels
 to the louder channel’s level. At zero volume, raise the volume first.

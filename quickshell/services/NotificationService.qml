@@ -7,7 +7,9 @@ import "../"
 Scope {
     id: root
 
-    property bool doNotDisturb: false
+    property alias doNotDisturb: quiet.active
+    TimedToggle { id: quiet }
+    readonly property alias quietTimer: quiet
     property list<var> active: []
     property list<var> history: []
 

@@ -36,6 +36,8 @@ Rectangle {
     }
 
     property string page: ""
+    readonly property var countdown: page === "Keep awake" ? Panels.awakeTimer
+        : page === "Do not disturb" ? notifications.quietTimer : null
     property Item currentView: body
     property Item opener: null
 
@@ -52,6 +54,10 @@ Rectangle {
         currentView = details
         if (title === "Battery" || title === "System") {
             backButton.forceActiveFocus(Qt.OtherFocusReason)
+            return
+        }
+        if (countdown) {
+            durations.itemAt(Math.max(0, durations.model.indexOf(countdown.duration))).forceActiveFocus(Qt.TabFocusReason)
             return
         }
         if (title === "Night light") {
@@ -112,7 +118,8 @@ Rectangle {
         ToolTip.delay: 500
         ToolTip.visible: (hovered || visualFocus) && enabled
         ToolTip.text: [text, detail, devicePage === "Audio output" ? "Right-click for devices and mixer"
-            : devicePage === "Night light" ? "Right-click for temperature"
+            : devicePage === "Night light" ? "Right-click for temperature and schedule"
+            : devicePage === "Keep awake" || devicePage === "Do not disturb" ? "Right-click for duration"
             : devicePage ? "Right-click for devices" : ""].filter(Boolean).join(" · ")
         TapHandler {
             enabled: key.devicePage !== ""
@@ -216,16 +223,18 @@ Rectangle {
             }
             Tile {
                 text: "Do not disturb"
+                devicePage: text
                 symbol: onState ? "moon-filled" : "moon"
                 onState: root.notifications.doNotDisturb
-                detail: onState ? "On" : "Off"
+                detail: root.notifications.quietTimer.status
                 onClicked: root.notifications.doNotDisturb = !onState
             }
             Tile {
                 text: "Keep awake"
+                devicePage: text
                 symbol: onState ? "coffee-filled" : "coffee"
                 onState: Panels.keepAwake
-                detail: onState ? "Idle lock and screen blanking paused" : "Off"
+                detail: Panels.awakeTimer.status
                 onClicked: Panels.keepAwake = !onState
             }
             Tile {
@@ -653,6 +662,40 @@ Rectangle {
             color: Colors.urgent
         }
 
+        ColumnLayout {
+            visible: !!root.countdown
+            spacing: 6
+            Repeater {
+                id: durations
+                model: [15, 30, 60, 120, 0]
+                AbstractButton {
+                    id: option
+                    required property int modelData
+                    required property int index
+                    readonly property bool selected: !!root.countdown?.active && root.countdown.duration === modelData
+                    Layout.fillWidth: true
+                    implicitHeight: 34
+                    text: ["15 minutes", "30 minutes", "1 hour", "2 hours", "Until turned off"][index]
+                    Accessible.checked: selected
+                    contentItem: RowLayout {
+                        LabelText {
+                            Layout.fillWidth: true
+                            text: option.text
+                            color: option.hovered || option.visualFocus ? Colors.accent : Colors.fg
+                        }
+                        LabelText { visible: option.selected; text: "✓"; color: Colors.accent }
+                    }
+                    Keys.onUpPressed: durations.itemAt(Math.max(0, index - 1)).forceActiveFocus(Qt.BacktabFocusReason)
+                    Keys.onDownPressed: durations.itemAt(Math.min(durations.count - 1, index + 1)).forceActiveFocus(Qt.TabFocusReason)
+                    Keys.onReturnPressed: click()
+                    onClicked: {
+                        root.countdown.enableFor(modelData)
+                        root.back()
+                    }
+                }
+            }
+        }
+
         RowLayout {
             visible: root.page === "Night light"
             spacing: 16
@@ -671,6 +714,37 @@ Rectangle {
             LabelText { text: "Cool" }
         }
 
+        RowLayout {
+            visible: root.page === "Night light"
+            spacing: 14
+            AbstractButton {
+                id: schedule
+                Layout.fillWidth: true
+                implicitHeight: 32
+                text: "Daily schedule"
+                Accessible.checked: NightLight.scheduled
+                contentItem: RowLayout {
+                    LabelText { text: schedule.text; color: schedule.hovered || schedule.visualFocus ? Colors.accent : Colors.fg }
+                    LabelText { Layout.fillWidth: true; text: NightLight.scheduled ? "On" : "Off"; color: NightLight.scheduled ? Colors.accent : Colors.dim }
+                }
+                Keys.onReturnPressed: click()
+                onClicked: NightLight.scheduled = !NightLight.scheduled
+            }
+            TimeField {
+                Accessible.name: "Start time"
+                time: NightLight.startTime
+                other: NightLight.endTime
+                onCommitted: value => NightLight.startTime = value
+            }
+            LabelText { text: "to"; color: Colors.dim }
+            TimeField {
+                Accessible.name: "End time"
+                time: NightLight.endTime
+                other: NightLight.startTime
+                onCommitted: value => NightLight.endTime = value
+            }
+        }
+
         Loader {
             Layout.fillWidth: true
             id: info
@@ -685,7 +759,7 @@ Rectangle {
 
         ListView {
             id: devices
-            visible: !info.item && root.page !== "Night light" && !details.prompt && !details.managed
+            visible: (routing || bluetooth || wireless) && !details.prompt && !details.managed
             Binding {
                 target: root.wifi ?? null
                 property: "scannerEnabled"
@@ -810,6 +884,27 @@ Rectangle {
                     }
                 }
                 onClicked: choose()
+            }
+        }
+
+        RowLayout {
+            visible: root.page === "Audio input" && !!root.mic
+            spacing: 16
+            PwNodePeakMonitor {
+                id: inputPeak
+                enabled: root.page === "Audio input" && !!root.mic && !root.mic.muted
+                node: enabled ? Pipewire.defaultAudioSource : null
+            }
+            LabelText { text: root.mic?.muted ? "Muted" : "Input level"; color: Colors.dim }
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 3
+                color: Config.glassBorder
+                Rectangle {
+                    height: parent.height
+                    width: inputPeak.enabled ? parent.width * Math.min(1, Math.sqrt(inputPeak.peak)) : 0
+                    color: Colors.accent
+                }
             }
         }
 

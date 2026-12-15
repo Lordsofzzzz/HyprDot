@@ -142,3 +142,7 @@ Replaced fixed GPU rows with DRM detection for Intel, AMD and NVIDIA. Settings r
 Verified live Intel and NVIDIA readings, stable panel height and navigation through seven resources offscreen. Simulated a single AMD GPU, a second suspended AMD card, k10temp and missing DRM and thermal paths. AMD hardware remains unverified. Both live QuickShell instances reloaded successfully.
 
 Keyboard focus uses the accent colour on resource labels and network rates. The full-row fill is gone.
+
+### Quick Settings timers, Night Light and microphone
+
+Keep Awake and Do Not Disturb share TimedToggle and use separate deadlines outside the panel. Checked independent expiry, manual cancellation, indefinite mode and mouse and keyboard selection. Tested overnight and daytime schedule boundaries, invalid and equal time rejection, and saved preferences across restarts with a mock hyprsunset. A private PipeWire server supplied a synthetic input. Peak monitoring connected only on Audio input, disconnected on mute, resumed on unmute and disconnected on Back.

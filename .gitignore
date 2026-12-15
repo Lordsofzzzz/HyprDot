@@ -10,6 +10,7 @@ hypr/hyprlock.conf
 quickshell/Colors.qml
 
 # Generated settings / runtime data
+hyprdot-night-light.ini
 dconf/
 gtk-3.0/settings.ini
 gtk-4.0/assets
