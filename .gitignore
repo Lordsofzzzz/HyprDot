@@ -28,3 +28,15 @@ opencode/
 !/themes/README.md
 !/themes/cyan/
 !/themes/turquoise/
+
+# Local development tools and review notes
+/.agents/
+/skills-lock.json
+/BACKEND_REVIEW.md
+
+# Design drafts
+/assets/battery-comparison.png
+/assets/quick-settings-icons.png
+/assets/quick-settings-preview.png
+/assets/top-bar-comparison.png
+/assets/top-bar-mock.png
