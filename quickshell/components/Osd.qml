@@ -3,7 +3,6 @@ import QtQuick.Layouts
 import Quickshell
 import QtQuick.Controls.impl
 import Quickshell.Wayland
-import Quickshell.Services.Pipewire
 import "../"
 import "../services"
 
@@ -35,42 +34,26 @@ Scope {
     }
 
     function showVolumeOsd() {
-        var sink = Pipewire.defaultAudioSink
-        if (!sink || !sink.audio) return
-        var muted = sink.audio.muted
-        var vol   = sink.audio.volume
-        var pct   = Math.round(vol * 100)
-        var bt    = sink.name ? sink.name.indexOf("bluez") === 0 : false  // Bluetooth headphones
-        var icon  = muted    ? "volume-off"
-                  : bt       ? "headphones"
-                  : pct < 34 ? "volume-low"
-                  : pct < 67 ? "volume"
-                  :            "volume-high"
-        showOsd(icon, muted ? "mute" : pct + "%", muted ? 0 : vol)
+        const output = AudioStatus.output
+        if (!output) return
+        showOsd(AudioStatus.outputIcon, output.muted ? "mute" : AudioStatus.percent + "%",
+                output.muted ? 0 : output.volume)
     }
 
     function showMicOsd() {
-        var source = Pipewire.defaultAudioSource
-        if (!source || !source.audio) return
-        var muted = source.audio.muted
+        if (!AudioStatus.mic) return
+        const muted = AudioStatus.mic.muted
         showOsd(muted ? "mic-off" : "mic", muted ? "mic off" : "mic on", muted ? 0 : 1)
     }
 
-    PwObjectTracker {
-        objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource]
-    }
-
-    property var sinkAudio:   Pipewire.defaultAudioSink   ? Pipewire.defaultAudioSink.audio   : null
-    property var sourceAudio: Pipewire.defaultAudioSource ? Pipewire.defaultAudioSource.audio : null
-
     Connections {
-        target: sinkAudio
+        target: AudioStatus.output
         function onVolumeChanged() { if (root._ready) showVolumeOsd() }
         function onMutedChanged()  { if (root._ready) showVolumeOsd() }
     }
 
     Connections {
-        target: sourceAudio
+        target: AudioStatus.mic
         function onMutedChanged() { if (root._ready) showMicOsd() }
     }
 

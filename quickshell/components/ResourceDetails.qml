@@ -1,12 +1,12 @@
 import QtQuick
 import QtQuick.Layouts
 import "../"
+import "../services"
 
 ColumnLayout {
     id: root
-    required property var monitor
+    required property SystemMonitor monitor
     readonly property var reading: monitor.current
-    readonly property var raw: monitor.snapshot
     readonly property string metric: monitor.metric
     spacing: 14
 
@@ -15,19 +15,18 @@ ColumnLayout {
     }
 
     function rows() {
-        const d = raw
+        const d = monitor.snapshot
         const s = reading
         const usage = number(s[metric], "%")
         const card = d.cards?.[metric]
         if (card) {
-            const v = d.video
             return [
-                [d[metric]?.[2] >= 0 ? "Awake time" : "Utilization", usage],
-                ["Temperature", monitor.temp(d[metric]?.[1])],
-                ["VRAM", v && v[0] >= 0 && v[1] > 0 ? monitor.size(v[0] / 1024) + " / " + monitor.size(v[1] / 1024) : ""],
-                ["Power draw", number(v?.[2], " W", 1)],
-                ["GPU clock", number(v?.[3] ?? d.clock?.[0], " MHz")],
-                ["Memory clock", number(v?.[4], " MHz")],
+                [card.awakeTime ? "Awake time" : "Utilization", usage],
+                ["Temperature", monitor.temp(card.temperature)],
+                ["VRAM", d.vramUsed >= 0 && d.vramTotal > 0 ? monitor.size(d.vramUsed) + " / " + monitor.size(d.vramTotal) : ""],
+                ["Power draw", number(d.watts, " W", 1)],
+                ["GPU clock", number(d.clockMHz, " MHz")],
+                ["Memory clock", number(d.memoryClock, " MHz")],
                 ["Power state", card.state]
             ]
         }
@@ -36,24 +35,24 @@ ColumnLayout {
             return [
                 ["Utilization", usage || "—"],
                 ["Temperature", monitor.temp(s.temp)],
-                ["Average clock", number(d.clock?.[0], " MHz")],
-                ["Threads", number(d.clock?.[1], "")],
+                ["Average clock", number(d.clockMHz, " MHz")],
+                ["Threads", number(d.threads, "")],
                 ["Per core", s.cores?.map(v => number(v, "%")).join("    ") || "—"]
             ]
         case "ram":
             return [
                 ["Used", monitor.size(s.memory)],
-                ["Available", monitor.size((d.ram?.[1] - d.ram?.[0]) / 1048576)],
-                ["Total", monitor.size(d.ram?.[1] / 1048576)],
-                ["Cached", monitor.size(d.memory?.[0] / 1048576)],
-                ["Swap", d.memory?.[2] > 0 ? monitor.size(d.memory[1] / 1048576) + " / " + monitor.size(d.memory[2] / 1048576) : ""]
+                ["Available", monitor.size(d.available)],
+                ["Total", monitor.size(d.total)],
+                ["Cached", monitor.size(d.cached)],
+                ["Swap", d.swapTotal > 0 ? monitor.size(d.swapUsed) + " / " + monitor.size(d.swapTotal) : ""]
             ]
         case "disk":
             return [
                 ["Filesystem", d.fs],
                 ["Used", monitor.size(s.storage)],
-                ["Available", monitor.size(d.disk?.[2] / 1048576)],
-                ["Total", monitor.size(d.disk?.[1] / 1048576)],
+                ["Available", monitor.size(d.available)],
+                ["Total", monitor.size(d.total)],
                 ["Read", d.io ? monitor.rate(s.read) : ""],
                 ["Write", d.io ? monitor.rate(s.write) : ""]
             ]
@@ -62,8 +61,8 @@ ColumnLayout {
                 ...(d.address ?? []).map(([name, ip]) => [name, ip]),
                 ["Download", monitor.rate(s.down)],
                 ["Upload", monitor.rate(s.up)],
-                ["Received", monitor.size(d.net?.[0] / 1073741824)],
-                ["Sent", monitor.size(d.net?.[1] / 1073741824)]
+                ["Received", monitor.size(d.received)],
+                ["Sent", monitor.size(d.sent)]
             ]
         default: return []
         }
@@ -75,7 +74,7 @@ ColumnLayout {
         samples: root.monitor.samples
         metric: root.metric === "net" ? "down" : root.metric
         maximum: root.metric === "net" ? Math.max(1, ...samples.map(s => s.down || 0)) : 100
-        visible: Number.isFinite(root.reading[metric])
+        visible: samples.some(s => Number.isFinite(s[metric]))
     }
 
     Repeater {

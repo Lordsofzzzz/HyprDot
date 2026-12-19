@@ -18,24 +18,30 @@ Rectangle {
 
     readonly property var wifi: Networking.devices.values.find(d => d.type === DeviceType.Wifi)
     readonly property var network: wifi?.networks.values.find(n => n.connected)
-    readonly property var adapter: Bluetooth.defaultAdapter
-    readonly property var device: adapter?.devices.values.find(d => d.connected)
-    readonly property var audio: Pipewire.defaultAudioSink?.audio
-    readonly property var mic: Pipewire.defaultAudioSource?.audio
+    BluetoothDevices {
+        id: bluetoothDevices
+        pageOpen: root.page === "Bluetooth"
+        managedDevice: details.pairedDevice
+        onUnpaired: details.managed = null
+    }
+    AudioRouting {
+        id: audioRouting
+        output: root.page === "Audio output"
+        input: root.page === "Audio input"
+    }
+    readonly property var audio: AudioStatus.output
+    readonly property var mic: AudioStatus.mic
     readonly property var players: Mpris.players.values
     property var chosenPlayer: null
     readonly property var player: players.includes(chosenPlayer) ? chosenPlayer
         : players.find(p => p.isPlaying) ?? players[0]
 
-    // Discover cards before opening System so the panel can size itself immediately.
-    Process {
-        readonly property string config: Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config"
-        command: ["bash", config + "/scripts/system-stats", "cards"]
-        running: true
-        stdout: StdioCollector { id: inventory }
-    }
-
     property string page: ""
+    SystemMonitor {
+        id: systemMonitor
+        active: root.page === "System"
+        metric: active ? info.item?.metric ?? "" : ""
+    }
     readonly property var countdown: page === "Keep awake" ? Panels.awakeTimer
         : page === "Do not disturb" ? notifications.quietTimer : null
     property Item currentView: body
@@ -47,6 +53,11 @@ Rectangle {
     }
 
     function showPage(title, button) {
+        // A bar shortcut can switch pages without going through back().
+        if (page !== title) {
+            wifiConnection.reset()
+            details.managed = null
+        }
         opener = button
         page = title
         // Measure the new layout before the window sees the previous page size.
@@ -64,7 +75,7 @@ Rectangle {
             temperature.forceActiveFocus(Qt.TabFocusReason)
             return
         }
-        devices.currentIndex = devices.routing ? Math.max(0, devices.model.indexOf(devices.currentDefault)) : 0
+        devices.currentIndex = devices.routing ? Math.max(0, devices.model.indexOf(audioRouting.currentDevice)) : 0
         devices.forceActiveFocus()
     }
 
@@ -73,17 +84,13 @@ Rectangle {
             info.item.leave()
             return
         }
-        details.error = ""
-        details.attempt = null
+        const hadPrompt = !!wifiConnection.prompt
+        wifiConnection.reset()
         if (details.managed) {
             details.managed = null
             return
         }
-        if (details.prompt) {
-            details.prompt = null
-            devices.forceActiveFocus()
-            return
-        }
+        if (hadPrompt) return
         currentView = body
         page = ""
         if (opener?.visible) opener.forceActiveFocus(Qt.TabFocusReason)
@@ -97,8 +104,6 @@ Rectangle {
     focus: true
     Keys.onEscapePressed: page ? back() : closeRequested()
     Component.onCompleted: nextItemInFocusChain().forceActiveFocus(Qt.OtherFocusReason)
-    // Restore discovery before the settings loader destroys its bindings.
-    Component.onDestruction: scan.stop()
 
     component LabelText: Text {
         font.family: "Inter"
@@ -166,9 +171,7 @@ Rectangle {
 
     component Level: RowLayout {
         id: level
-        property string symbol: audioNode?.muted ? "volume-off"
-                              : percent < 34 ? "volume-low"
-                              : percent < 67 ? "volume" : "volume-high"
+        property string symbol: AudioStatus.volumeIcon(percent, audioNode?.muted)
         required property string label
         property int percent: Math.round((audioNode?.volume ?? 0) * 100)
         property var audioNode: null
@@ -213,13 +216,14 @@ Rectangle {
                 onClicked: Networking.wifiEnabled = !onState
             }
             Tile {
-                visible: !!root.adapter
+                visible: !!bluetoothDevices.adapter
+                readonly property var device: bluetoothDevices.connectedDevice
                 devicePage: "Bluetooth"
                 text: "Bluetooth"
-                symbol: !onState ? "bluetooth-off" : root.device ? "bluetooth-connected" : "bluetooth"
-                onState: root.adapter?.enabled ?? false
-                detail: !onState ? "Off" : root.device ? root.device.name + root.batterySuffix(root.device) : "On"
-                onClicked: root.adapter.enabled = !onState
+                symbol: !onState ? "bluetooth-off" : device ? "bluetooth-connected" : "bluetooth"
+                onState: bluetoothDevices.adapter?.enabled ?? false
+                detail: !onState ? "Off" : device ? device.name + root.batterySuffix(device) : "On"
+                onClicked: bluetoothDevices.adapter.enabled = !onState
             }
             Tile {
                 text: "Do not disturb"
@@ -268,7 +272,7 @@ Rectangle {
                     Layout.preferredWidth: 1
                     label: "Volume"
                     devicePage: "Audio output"
-                    detail: Pipewire.defaultAudioSink?.description || ""
+                    detail: AudioStatus.sink?.description || ""
                     audioNode: root.audio ?? null
                 }
                 Level {
@@ -277,7 +281,7 @@ Rectangle {
                     Layout.preferredWidth: 1
                     label: "Microphone gain"
                     devicePage: "Audio input"
-                    detail: Pipewire.defaultAudioSource?.description || ""
+                    detail: AudioStatus.source?.description || ""
                     symbol: root.mic?.muted ? "mic-off" : "mic"
                     audioNode: root.mic ?? null
                 }
@@ -427,43 +431,19 @@ Rectangle {
 
     ColumnLayout {
         id: details
-        property var prompt: null
-        property var attempt: null
-        property string error: ""
         property QtObject managed: null
         readonly property WifiNetwork saved: devices.wireless ? managed : null
         readonly property BluetoothDevice pairedDevice: devices.bluetooth ? managed : null
         property bool confirmForget: false
-        property bool showNearby: false
 
         onManagedChanged: {
             confirmForget = false
             if (managed && devices.bluetooth) {
-                scan.stop()
                 trust.forceActiveFocus(Qt.TabFocusReason)
             } else if (managed) {
                 forget.forceActiveFocus(Qt.TabFocusReason)
             } else {
                 devices.forceActiveFocus()
-            }
-        }
-
-        Timer {
-            id: scan
-            interval: 30000
-        }
-
-        Binding {
-            target: root.adapter ?? null
-            property: "discovering"
-            value: true
-            when: scan.running && devices.bluetooth && !!root.adapter?.enabled
-        }
-
-        Connections {
-            target: details.pairedDevice
-            function onPairedChanged() {
-                if (!details.pairedDevice?.paired) details.managed = null
             }
         }
 
@@ -474,45 +454,12 @@ Rectangle {
             }
         }
 
-        function personal(network) {
-            return [WifiSecurityType.WpaPsk, WifiSecurityType.Wpa2Psk, WifiSecurityType.Sae].includes(network.security)
-        }
-
-        function selectNetwork(network) {
-            error = ""
-            attempt = null
-            if (network.connected) {
-                network.disconnect()
-            } else if (!network.known && personal(network)) {
-                prompt = network
-            } else {
-                attempt = network
-                network.connect()
-            }
-        }
-
-        onPromptChanged: {
-            password.clear()
-            if (prompt) password.forceActiveFocus()
-            else if (visible) devices.forceActiveFocus()
-        }
-
-        Connections {
-            target: details.attempt
-            function onConnectedChanged() {
-                if (details.attempt?.connected) details.attempt = null
-            }
-            function onConnectionFailed(reason) {
-                const network = details.attempt
-                details.attempt = null
-                if (reason === ConnectionFailReason.WifiNetworkLost) {
-                    details.error = "Network out of range"
-                } else if (details.personal(network)) {
-                    details.error = "Connection failed. Check the password and try again."
-                    details.prompt = network
-                } else {
-                    details.error = "Could not connect. Check the network settings."
-                }
+        WifiConnection {
+            id: wifiConnection
+            onPromptChanged: {
+                password.clear()
+                if (prompt) password.forceActiveFocus()
+                else if (details.visible) devices.forceActiveFocus()
             }
         }
 
@@ -535,7 +482,7 @@ Rectangle {
             LabelText {
                 Layout.fillWidth: true
                 text: root.page === "System" ? info.item?.heading || root.page
-                    : details.managed?.name || details.prompt?.name || root.page
+                    : details.managed?.name || wifiConnection.prompt?.name || root.page
                 font.weight: Font.Medium
             }
             LabelText {
@@ -546,15 +493,14 @@ Rectangle {
             }
             AbstractButton {
                 id: scanButton
-                visible: devices.bluetooth && !!root.adapter?.enabled && !details.managed
-                text: scan.running ? "Stop scan" : "Scan"
+                visible: devices.bluetooth && !!bluetoothDevices.adapter?.enabled && !details.managed
+                text: bluetoothDevices.scanning ? "Stop scan" : "Scan"
                 contentItem: LabelText {
                     text: scanButton.text
                     color: scanButton.hovered || scanButton.visualFocus ? Colors.fg : Colors.accent
                 }
                 onClicked: {
-                    details.showNearby = true
-                    scan.running = !scan.running
+                    bluetoothDevices.toggleScan()
                     devices.forceActiveFocus()
                 }
             }
@@ -596,7 +542,7 @@ Rectangle {
                 }
                 onClicked: {
                     details.confirmForget = false
-                    details.pairedDevice.trusted = !details.pairedDevice.trusted
+                    bluetoothDevices.toggleTrust()
                 }
             }
             AbstractButton {
@@ -618,7 +564,7 @@ Rectangle {
             }
         }
         RowLayout {
-            visible: !!details.prompt
+            visible: !!wifiConnection.prompt
             Layout.fillWidth: true
             spacing: 16
             TextField {
@@ -639,25 +585,19 @@ Rectangle {
             AbstractButton {
                 id: join
                 text: "Connect"
-                enabled: !!details.prompt && password.length > 0 && !details.prompt.stateChanging
+                enabled: !!wifiConnection.prompt && password.length > 0 && !wifiConnection.prompt.stateChanging
                 contentItem: LabelText {
                     text: join.text
                     color: !join.enabled ? Colors.dim : join.hovered || join.visualFocus ? Colors.fg : Colors.accent
                 }
-                onClicked: {
-                    details.error = ""
-                    details.attempt = details.prompt
-                    const secret = password.text
-                    details.prompt = null
-                    details.attempt.connectWithPsk(secret)
-                }
+                onClicked: wifiConnection.submitPassword(password.text)
             }
         }
 
         LabelText {
-            visible: !!details.error
+            visible: !!wifiConnection.error
             Layout.fillWidth: true
-            text: details.error
+            text: wifiConnection.error
             font.pixelSize: Config.tinyFontSize
             color: Colors.urgent
         }
@@ -669,7 +609,7 @@ Rectangle {
                 id: durations
                 model: [15, 30, 60, 120, 0]
                 AbstractButton {
-                    id: option
+                    id: durationOption
                     required property int modelData
                     required property int index
                     readonly property bool selected: !!root.countdown?.active && root.countdown.duration === modelData
@@ -680,10 +620,10 @@ Rectangle {
                     contentItem: RowLayout {
                         LabelText {
                             Layout.fillWidth: true
-                            text: option.text
-                            color: option.hovered || option.visualFocus ? Colors.accent : Colors.fg
+                            text: durationOption.text
+                            color: durationOption.hovered || durationOption.visualFocus ? Colors.accent : Colors.fg
                         }
-                        LabelText { visible: option.selected; text: "✓"; color: Colors.accent }
+                        LabelText { visible: durationOption.selected; text: "✓"; color: Colors.accent }
                     }
                     Keys.onUpPressed: durations.itemAt(Math.max(0, index - 1)).forceActiveFocus(Qt.BacktabFocusReason)
                     Keys.onDownPressed: durations.itemAt(Math.min(durations.count - 1, index + 1)).forceActiveFocus(Qt.TabFocusReason)
@@ -748,18 +688,25 @@ Rectangle {
         Loader {
             Layout.fillWidth: true
             id: info
-            onLoaded: if (root.page === "System") {
-                item.sample(inventory.text)
-                item.opened.connect(() => backButton.forceActiveFocus(Qt.OtherFocusReason))
-            }
             visible: !!item
-            source: root.page === "System" ? "SystemDetails.qml"
-                : root.page === "Battery" ? "BatteryDetails.qml" : ""
+            sourceComponent: root.page === "System" ? systemPage
+                : root.page === "Battery" ? batteryPage : null
+        }
+        Component {
+            id: systemPage
+            SystemDetails {
+                monitor: systemMonitor
+                onOpened: backButton.forceActiveFocus(Qt.OtherFocusReason)
+            }
+        }
+        Component {
+            id: batteryPage
+            BatteryDetails {}
         }
 
         ListView {
             id: devices
-            visible: (routing || bluetooth || wireless) && !details.prompt && !details.managed
+            visible: (routing || bluetooth || wireless) && !wifiConnection.prompt && !details.managed
             Binding {
                 target: root.wifi ?? null
                 property: "scannerEnabled"
@@ -767,30 +714,23 @@ Rectangle {
                 when: devices.wireless && !!root.wifi && Networking.wifiEnabled
             }
 
-            readonly property bool output: root.page === "Audio output"
-            readonly property bool bluetooth: root.page === "Bluetooth"
-            onBluetoothChanged: {
-                scan.stop()
-                details.showNearby = false
-            }
+            readonly property bool bluetooth: bluetoothDevices.pageOpen
             readonly property bool wireless: root.page === "Wi-Fi"
-            readonly property var currentDefault: output ? Pipewire.defaultAudioSink : Pipewire.defaultAudioSource
-            readonly property bool routing: output || root.page === "Audio input"
+            readonly property bool routing: audioRouting.output || audioRouting.input
             readonly property string emptyText: bluetooth
-                ? (!root.adapter?.enabled ? "Bluetooth is off" : scan.running ? "Searching…"
-                    : details.showNearby ? "No devices found" : "No paired devices")
+                ? (!bluetoothDevices.adapter?.enabled ? "Bluetooth is off" : bluetoothDevices.scanning ? "Searching…"
+                    : bluetoothDevices.showNearby ? "No devices found" : "No paired devices")
                 : wireless ? (Networking.wifiEnabled ? "No networks in range" : "Wi-Fi is off")
                 : "No audio devices"
 
             model: {
-                if (routing) return Pipewire.nodes.values.filter(n => n.audio && !n.isStream && n.isSink === output)
-                if (bluetooth && root.adapter?.enabled)
-                    return root.adapter.devices.values.filter(d => d.paired || d.pairing || details.showNearby)
+                if (routing) return audioRouting.devices
+                if (bluetooth) return bluetoothDevices.devices
                 if (wireless && Networking.wifiEnabled && root.wifi) return root.wifi.networks.values
                 return []
             }
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(output ? 3 : 5, Math.max(count, 1)) * 50
+            Layout.preferredHeight: Math.min(audioRouting.output ? 3 : 5, Math.max(count, 1)) * 50
             clip: true
             keyNavigationWraps: true
             Keys.onReturnPressed: event => { if (!event.isAutoRepeat) currentItem?.choose() }
@@ -811,15 +751,14 @@ Rectangle {
                 required property var modelData
                 required property int index
                 readonly property bool selected: devices.routing
-                    ? modelData === devices.currentDefault
+                    ? modelData === audioRouting.currentDevice
                     : modelData.connected
                 readonly property bool openNetwork: devices.wireless &&
                     (modelData.security === WifiSecurityType.Open || modelData.security === WifiSecurityType.Owe)
                 readonly property bool supported: !devices.wireless || selected || modelData.known
-                    || openNetwork || details.personal(modelData)
+                    || openNetwork || wifiConnection.personal(modelData)
                 readonly property bool available: devices.wireless ? supported && !modelData.stateChanging
-                    : !devices.bluetooth || modelData.pairing || (!modelData.blocked && modelData.state !== BluetoothDeviceState.Connecting
-                        && modelData.state !== BluetoothDeviceState.Disconnecting)
+                    : !devices.bluetooth || bluetoothDevices.available(modelData)
                 readonly property bool manageable: available && (devices.wireless ? modelData.known : devices.bluetooth && modelData.paired)
                 enabled: available
                 width: devices.width
@@ -871,16 +810,13 @@ Rectangle {
                 function choose() {
                     if (!available) return
                     if (devices.routing) {
-                        if (devices.output) Pipewire.preferredDefaultAudioSink = modelData
-                        else Pipewire.preferredDefaultAudioSource = modelData
+                        audioRouting.selectDevice(modelData)
                         devices.currentIndex = option.index
                         devices.forceActiveFocus()
                     } else if (devices.bluetooth) {
-                        if (modelData.pairing) modelData.cancelPair()
-                        else if (!modelData.paired) modelData.pair()
-                        else modelData.connected = !selected
+                        bluetoothDevices.selectDevice(modelData)
                     } else if (devices.wireless) {
-                        details.selectNetwork(modelData)
+                        wifiConnection.selectNetwork(modelData)
                     }
                 }
                 onClicked: choose()
@@ -893,7 +829,7 @@ Rectangle {
             PwNodePeakMonitor {
                 id: inputPeak
                 enabled: root.page === "Audio input" && !!root.mic && !root.mic.muted
-                node: enabled ? Pipewire.defaultAudioSource : null
+                node: enabled ? AudioStatus.source : null
             }
             LabelText { text: root.mic?.muted ? "Muted" : "Input level"; color: Colors.dim }
             Rectangle {
@@ -909,31 +845,17 @@ Rectangle {
         }
 
         RowLayout {
-            id: balance
-            readonly property var channels: root.audio?.channels ?? []
-            readonly property var volumes: root.audio?.volumes ?? []
-            readonly property int leftIndex: channels.indexOf(PwAudioChannel.FrontLeft)
-            readonly property int rightIndex: channels.indexOf(PwAudioChannel.FrontRight)
-            readonly property real peak: visible ? Math.max(volumes[leftIndex], volumes[rightIndex]) : 0
-            visible: devices.output && channels.length === 2 && volumes.length === 2 && leftIndex >= 0 && rightIndex >= 0
-            enabled: peak > 0
+            visible: audioRouting.stereo
+            enabled: audioRouting.peak > 0
             opacity: enabled ? 1 : 0.5
             spacing: 16
-
-            function setBalance(value) {
-                if (!peak) return
-                const levels = []
-                levels[leftIndex] = peak * (1 - Math.max(0, value) / 100)
-                levels[rightIndex] = peak * (1 + Math.min(0, value) / 100)
-                root.audio.volumes = levels
-            }
 
             LabelText { text: "Balance" }
             LevelSlider {
                 Accessible.name: "Stereo balance"
                 from: -100
-                value: balance.peak ? Math.round(100 * (balance.volumes[balance.rightIndex] - balance.volumes[balance.leftIndex]) / balance.peak) : 0
-                onMoved: balance.setBalance(Math.round(value))
+                value: audioRouting.balance
+                onMoved: audioRouting.setBalance(Math.round(value))
             }
             AbstractButton {
                 id: center
@@ -942,24 +864,23 @@ Rectangle {
                     text: center.text
                     color: center.hovered || center.visualFocus ? Colors.accent : Colors.dim
                 }
-                onClicked: balance.setBalance(0)
+                onClicked: audioRouting.setBalance(0)
             }
         }
 
         LabelText {
-            visible: devices.output
+            visible: audioRouting.output
             text: "Mixer"
             font.weight: Font.Medium
         }
 
         ListView {
             id: mixer
-            visible: devices.output
+            visible: audioRouting.output
             Layout.fillWidth: true
             Layout.preferredHeight: Math.min(3, Math.max(count, 1)) * 68
             clip: true
-            model: devices.output ? Pipewire.nodes.values.filter(n => n.audio && n.isStream && n.isSink) : []
-            PwObjectTracker { objects: mixer.model }
+            model: audioRouting.streams
             LabelText {
                 visible: !mixer.count
                 anchors.centerIn: parent
