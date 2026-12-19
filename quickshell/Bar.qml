@@ -14,7 +14,6 @@ import "services"
 PanelWindow {
     id: bar
     required property var modelData
-    required property var screen
     anchors { top: true; left: true; right: true }
     implicitHeight: Config.barHeight + Config.barOuterMargin
     exclusiveZone: Config.barHeight + Config.barOuterMargin
@@ -60,6 +59,7 @@ PanelWindow {
 
         ClockWidget {
             id: clock
+            screen: bar.screen
             anchors.centerIn: parent
         }
 

@@ -43,12 +43,12 @@ PanelWindow {
     GlobalShortcut {
         name: "calendar"
         description: "Toggle calendar and notifications"
-        onPressed: root.visible = !root.visible
+        onPressed: Panels.toggleCalendar(null)
     }
 
     Connections {
         target: Panels
-        function onToggleCalendar() { root.visible = !root.visible }
+        function onToggleCalendar(output) { Panels.toggle(root, output) }
     }
 
     // ── Calendar state ─────────────────────────────────────────

@@ -29,14 +29,13 @@ PanelWindow {
     GlobalShortcut {
         name: "quicksettings"
         description: "Toggle quick settings"
-        onPressed: panel.visible = !panel.visible
+        onPressed: Panels.toggleQuickSettings(null, "")
     }
 
     Connections {
         target: Panels
         function onToggleQuickSettings(output, page) {
-            if (!panel.visible) panel.screen = output
-            panel.visible = !panel.visible
+            Panels.toggle(panel, output)
             if (panel.visible && page) card.item.showPage(page, null)
         }
     }

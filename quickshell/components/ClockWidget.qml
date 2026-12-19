@@ -5,6 +5,8 @@ import "../"
 import "../services"
 
 Item {
+    id: clock
+    required property var screen
     implicitWidth: layout.implicitWidth
     implicitHeight: layout.implicitHeight
 
@@ -38,6 +40,6 @@ Item {
     MouseArea {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
-        onClicked: Panels.toggleCalendar()
+        onClicked: Panels.toggleCalendar(clock.screen)
     }
 }
