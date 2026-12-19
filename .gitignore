@@ -7,7 +7,7 @@ gtk-3.0/colors.css
 gtk-4.0/colors.css
 hypr/hyprland-colors.lua
 hypr/hyprlock.conf
-quickshell/Colors.qml
+quickshell/colors.json
 
 # Generated settings / runtime data
 hyprdot-night-light.ini
@@ -26,8 +26,12 @@ opencode/
 
 /themes/*
 !/themes/README.md
-!/themes/cyan/
-!/themes/turquoise/
+!/themes/cobalt/
+!/themes/fern/
+!/themes/iris/
+!/themes/marigold/
+!/themes/mono/
+!/themes/rosewood/
 
 # Local development tools and review notes
 /.agents/

@@ -1,0 +1,35 @@
+# Dark burgundy with dusty rose and peach
+
+mode                 = "dark"
+icon_theme           = "kora"
+
+background           = "#1c1117"
+lighter_background   = "#2e1c24"
+
+foreground           = "#f6dfe4"
+dark_foreground      = "#c9a2af"
+bright_foreground    = "#fff2f0"
+muted                = "#a57e8a"
+
+accent               = "#ff91ae"
+
+selection            = "#402532"
+selection_background = "#603447"
+selection_foreground = "#fff2f0"
+
+red                  = "#ff776e"
+green                = "#94d6a2"
+yellow               = "#f1c189"
+blue                 = "#9ebafa"
+magenta              = "#ed9cd7"
+cyan                 = "#76d4cd"
+
+bright_red           = "#ff9c90"
+bright_green         = "#b5eec0"
+bright_yellow        = "#ffdaab"
+bright_blue          = "#c0d5ff"
+bright_magenta       = "#ffc2eb"
+bright_cyan          = "#a0f1e5"
+
+hyprland_active_border   = "rgb(ff91ae) rgb(ee795d) 45deg"
+hyprland_inactive_border = "rgba(603447aa)"

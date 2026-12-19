@@ -1,0 +1,35 @@
+# Roasted espresso with amber highlights and a copper border
+
+mode                 = "dark"
+icon_theme           = "kora"
+
+background           = "#1a140f"
+lighter_background   = "#2b2118"
+
+foreground           = "#f2e3ca"
+dark_foreground      = "#c5ae8d"
+bright_foreground    = "#fff4db"
+muted                = "#a18b70"
+
+accent               = "#ffbe54"
+
+selection            = "#3b2c1d"
+selection_background = "#573e24"
+selection_foreground = "#fff4db"
+
+red                  = "#ff826c"
+green                = "#b4cf78"
+yellow               = "#ffbe54"
+blue                 = "#8fbbdf"
+magenta              = "#e59dbe"
+cyan                 = "#7dcabe"
+
+bright_red           = "#ffa792"
+bright_green         = "#d1eb96"
+bright_yellow        = "#ffda8a"
+bright_blue          = "#b1dafe"
+bright_magenta       = "#ffbfdb"
+bright_cyan          = "#a3e9d9"
+
+hyprland_active_border   = "rgb(ffbe54) rgb(d16c39) 45deg"
+hyprland_inactive_border = "rgba(573e24aa)"

@@ -86,7 +86,8 @@ quickshell/
 ├── picker.qml             # standalone first-login and recovery entry point
 ├── WallpaperPicker.qml    # shared wallpaper and palette selector
 ├── Bar.qml                # per-screen panel window (anchored top bar)
-├── Colors.qml             # generated color singleton
+├── Colors.qml             # color singleton
+├── colors.json            # generated palette
 ├── Config.qml             # hardcoded singleton (spacing, fonts, maxNotifications)
 ├── PowerMenu.qml          # power overlay — lock/suspend/hibernate/reboot/shutdown (SUPER+L)
 ├── services/
@@ -105,7 +106,7 @@ quickshell/
     └── NotificationPopup.qml # per-screen notification toasts
 ```
 
-Color values are exposed via a generated singleton `Colors.qml`. The OSD is triggered automatically via Pipewire (`VolumeChanged`, `MutedChanged`) for volume/mute/mic, and via `BrightnessService.changed` (udev monitor) for brightness.
+The singleton `Colors.qml` watches `colors.json` so palette changes update the running shell. The OSD is triggered automatically via Pipewire (`VolumeChanged`, `MutedChanged`) for volume/mute/mic, and via `BrightnessService.changed` (udev monitor) for brightness.
 
 **`PowerMenu.qml`** — full-screen overlay with lock, suspend, hibernate, reboot, shutdown, logout. Two-step confirmation for destructive actions. Keyboard-driven (arrows, Enter, Escape).
 
@@ -120,7 +121,7 @@ Terminal config. Colors (background, foreground, cursor, ANSI) come from the gen
 
 | Template | Generates |
 |---|---|
-| `templates/quickshell.qml` | `~/.config/quickshell/Colors.qml` |
+| `templates/quickshell.json` | `~/.config/quickshell/colors.json` |
 | `templates/alacritty.toml` | `~/.config/alacritty/colors.toml` |
 | `templates/hyprland-colors.lua` | `~/.config/hypr/hyprland-colors.lua` |
 | `templates/gtk-colors.css` | `~/.config/gtk-3.0/colors.css` |

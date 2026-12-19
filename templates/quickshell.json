@@ -1,0 +1,7 @@
+{
+    "bg": "{{ background }}",
+    "fg": "{{ foreground }}",
+    "accent": "{{ accent }}",
+    "dim": "{{ dark_foreground }}",
+    "urgent": "{{ red }}"
+}

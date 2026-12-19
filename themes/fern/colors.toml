@@ -1,0 +1,35 @@
+# Deep pine with soft leaf green and straw gold
+
+mode                 = "dark"
+icon_theme           = "kora"
+
+background           = "#0e1713"
+lighter_background   = "#19261f"
+
+foreground           = "#dce9db"
+dark_foreground      = "#a0b7a4"
+bright_foreground    = "#f1fae9"
+muted                = "#789580"
+
+accent               = "#a6dd83"
+
+selection            = "#22372b"
+selection_background = "#334e39"
+selection_foreground = "#f1fae9"
+
+red                  = "#f48b7c"
+green                = "#a6dd83"
+yellow               = "#e7c66e"
+blue                 = "#83bada"
+magenta              = "#d4a3cc"
+cyan                 = "#6ed1b6"
+
+bright_red           = "#ffad99"
+bright_green         = "#c3f7a0"
+bright_yellow        = "#ffe39a"
+bright_blue          = "#a9d8f2"
+bright_magenta       = "#f1c0e0"
+bright_cyan          = "#96efd0"
+
+hyprland_active_border   = "rgb(a6dd83) rgb(429e76) 45deg"
+hyprland_inactive_border = "rgba(334e39aa)"

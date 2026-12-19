@@ -1,0 +1,35 @@
+# Midnight navy with an electric blue accent
+
+mode                 = "dark"
+icon_theme           = "kora"
+
+background           = "#0b1120"
+lighter_background   = "#161f36"
+
+foreground           = "#dce6ff"
+dark_foreground      = "#98add5"
+bright_foreground    = "#f1f6ff"
+muted                = "#788cb3"
+
+accent               = "#78aaff"
+
+selection            = "#1c2b4a"
+selection_background = "#293e69"
+selection_foreground = "#f1f6ff"
+
+red                  = "#ff818e"
+green                = "#65d9ad"
+yellow               = "#f4cb76"
+blue                 = "#78aaff"
+magenta              = "#c197ff"
+cyan                 = "#62d8f5"
+
+bright_red           = "#ffa6ab"
+bright_green         = "#91f2cb"
+bright_yellow        = "#ffe2a0"
+bright_blue          = "#a7caff"
+bright_magenta       = "#d9baff"
+bright_cyan          = "#96efff"
+
+hyprland_active_border   = "rgb(78aaff) rgb(6068dc) 45deg"
+hyprland_inactive_border = "rgba(293e69aa)"

@@ -1,6 +1,6 @@
 # Making a palette
 
-1. Copy one: `cp -r themes/cyan themes/mynew`
+1. Copy one: `cp -r themes/fern themes/mynew`
 2. Edit `themes/mynew/colors.toml`.
 3. Apply it: press SUPER+T and pick it, or run `scripts/theme-apply <wallpaper> mynew`.
 4. To keep it in git, add `!/themes/mynew/` to `.gitignore`.
@@ -8,7 +8,7 @@
 ## Rules
 
 - Each line is `role = "#rrggbb"`. Use exactly 6 hex digits, no alpha.
-- All 22 colour roles are required. A missing one stops `theme-apply`.
+- All 22 colour roles are required. The picker skips invalid palettes. Run `scripts/theme-apply palettes` to see why a palette was skipped.
 - Folder name: letters, digits, `_`, `.`, `-` only.
 - Optional: `mode = "dark"` or `"light"`. It sets GTK dark or light for apps. Default is dark.
 - Optional: `icon_theme = "kora"`. It sets the GTK icon theme. If left out, the icon theme is not changed.

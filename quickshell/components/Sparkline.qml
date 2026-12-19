@@ -5,11 +5,13 @@ Canvas {
     required property var samples
     required property string metric
     property real maximum: 100
+    readonly property color strokeColor: Colors.accent
+    onStrokeColorChanged: requestPaint()
     onSamplesChanged: requestPaint()
     onPaint: {
         const ctx = getContext("2d")
         ctx.clearRect(0, 0, width, height)
-        ctx.strokeStyle = Colors.accent
+        ctx.strokeStyle = strokeColor
         ctx.lineWidth = 1.5
         ctx.lineJoin = "round"
         ctx.lineCap = "round"

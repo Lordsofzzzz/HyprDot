@@ -15,11 +15,16 @@ MODE=dark ICON=
 declare -A C   # color key -> value, filled by load_colors
 
 # Read hex colors as key-value pairs.
-color_pairs() { sed -nE "s/^([a-z_]+)[[:space:]]*=[[:space:]]*[\"']?(#[0-9a-fA-F]{6}).*/\1 \2/p" "$1"; }
+color_pairs() {
+    sed -nE "s/^([a-z_]+)[[:space:]]*=[[:space:]]*([\"']?)(#[[:xdigit:]]{6})\2[[:space:]]*(#.*)?$/\1 \3/p" "$1"
+}
 
 load_colors() {  # palette-name
     local conf="$THEMES/$1/colors.toml" k v
-    [[ "$1" =~ ^[A-Za-z0-9_.-]+$ && -f "$conf" ]] || { echo "unknown palette: $1" >&2; exit 1; }
+    [[ "$1" =~ ^[A-Za-z0-9_.-]+$ && $1 != . && $1 != .. && -f "$conf" ]] || {
+        echo "Invalid or unknown palette: $1" >&2
+        return 1
+    }
 
     C=()
     while read -r k v; do C[$k]=$v; done < <(color_pairs "$conf")
@@ -29,9 +34,12 @@ load_colors() {  # palette-name
              selection selection_background selection_foreground \
              red green yellow blue magenta cyan \
              bright_red bright_green bright_yellow bright_blue bright_magenta bright_cyan; do
-        [ -n "${C[$k]:-}" ] || { echo "$1: missing $k" >&2; exit 1; }
+        [[ -n ${C[$k]:-} ]] || { echo "$1: missing or invalid $k (expected #rrggbb)" >&2; return 1; }
     done
+}
 
+prepare_substitutions() {
+    local conf="$THEMES/$1/colors.toml" k
     for k in "${!C[@]}"; do
         echo "s|{{ $k }}|${C[$k]}|g" >> "$stage/substitutions"
         echo "s|{{ ${k}_hex }}|${C[$k]#\#}|g" >> "$stage/substitutions"   # no leading '#', for hyprlock rgba()
@@ -126,9 +134,17 @@ apply() (
     exec 9>"$LAST.lock"
     flock 9
     if [[ -f "$LAST" ]]; then mapfile -t previous < "$LAST"; fi
+
+    # Resolve startup restore only after any in-progress switch has finished.
+    if [[ $1 == restore ]]; then
+        [[ -n ${previous[0]:-} && -n ${previous[1]:-} ]] || exit 1
+        set -- "${previous[0]}" "${previous[1]}" restore
+    fi
+
     stage=$(mktemp -d "$cache/apply.XXXXXXXX")
     trap cleanup EXIT
     load_colors "$2"
+    prepare_substitutions "$2"
     wp=$(realpath "$1")
     [[ -f "$wp" ]] || { echo "no such file: $1" >&2; exit 1; }
     printf 's|{{ wallpaper }}|%s|g\n' "${wp//[&|\\]/\\&}" >> "$stage/substitutions"
@@ -138,7 +154,7 @@ apply() (
     render gtk4-colors.css gtk-4.0/colors.css
     render alacritty.toml alacritty/colors.toml
     render hyprland-colors.lua hypr/hyprland-colors.lua
-    render quickshell.qml quickshell/Colors.qml
+    render quickshell.json quickshell/colors.json
     printf '%s\n%s\n' "$wp" "$2" > "$stage/state"
 
     if [[ ${3:-} == restore || $wp != "${previous[0]:-}" ]]; then
@@ -176,22 +192,13 @@ case "${1:-}" in
         fi
         for f in "$THEMES"/*/colors.toml; do
             [ -f "$f" ] || continue
-            bg="" ac="" fg=""
-            while read -r key value; do
-                case "$key" in
-                    background) bg=$value ;;
-                    accent) ac=$value ;;
-                    foreground) fg=$value ;;
-                esac
-            done < <(color_pairs "$f")
-            printf '%s\t%s\t%s' "$(basename "$(dirname "$f")")" "$bg" "$ac"
-            if [[ ${2:-} == --with-selection ]]; then printf '\t%s' "$fg"; fi
+            name=$(basename "$(dirname "$f")")
+            load_colors "$name" || continue
+            printf '%s\t%s\t%s' "$name" "${C[background]}" "${C[accent]}"
+            if [[ ${2:-} == --with-selection ]]; then printf '\t%s' "${C[foreground]}"; fi
             printf '\n'
         done ;;
-    restore)
-        [[ -s "$LAST" ]] || exit 1
-        { IFS= read -r wallpaper; IFS= read -r palette; } < "$LAST"
-        TRANSITION=none apply "$wallpaper" "$palette" restore ;;
+    restore) TRANSITION=none apply restore ;;
     "") sed -n '2,4p' "$0" | sed 's/^# //'; exit 1 ;;
     *)  apply "$1" "${2:?palette name required}" "${3:-}" ;;
 esac

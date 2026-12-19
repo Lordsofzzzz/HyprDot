@@ -1,0 +1,35 @@
+# Black violet with lilac highlights and a periwinkle border
+
+mode                 = "dark"
+icon_theme           = "kora"
+
+background           = "#161221"
+lighter_background   = "#241e34"
+
+foreground           = "#e8dff7"
+dark_foreground      = "#b4a6cc"
+bright_foreground    = "#f9f3ff"
+muted                = "#9281ae"
+
+accent               = "#c4a0ff"
+
+selection            = "#302744"
+selection_background = "#473964"
+selection_foreground = "#f9f3ff"
+
+red                  = "#ff859f"
+green                = "#91d9b2"
+yellow               = "#f2cd89"
+blue                 = "#91afff"
+magenta              = "#c4a0ff"
+cyan                 = "#81d3e5"
+
+bright_red           = "#ffafc0"
+bright_green         = "#b2f2cd"
+bright_yellow        = "#ffe3ae"
+bright_blue          = "#b6ceff"
+bright_magenta       = "#dec3ff"
+bright_cyan          = "#a7ecfa"
+
+hyprland_active_border   = "rgb(c4a0ff) rgb(7779ed) 45deg"
+hyprland_inactive_border = "rgba(473964aa)"
