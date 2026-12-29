@@ -1,9 +1,6 @@
 import QtQuick
-import Quickshell.Bluetooth
+import "../services"
 
 BarIcon {
-    readonly property var adapter: Bluetooth.defaultAdapter
-    symbol: !adapter?.enabled ? "bluetooth-off"
-          : adapter.devices.values.some(device => device.connected) ? "bluetooth-connected"
-          : "bluetooth"
+    symbol: Bluetooth.symbol
 }

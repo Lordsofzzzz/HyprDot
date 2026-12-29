@@ -1,16 +1,14 @@
 import QtQuick
 import QtQuick.Controls.impl
 import Quickshell
-import Quickshell.Services.Notifications
 import "../"
 
 Item {
     id: root
     property string appIcon: ""
     property string appName: ""
-    property int urgency: NotificationUrgency.Normal
+    property bool critical: false
     property int iconSize: 16
-    readonly property bool critical: urgency === NotificationUrgency.Critical
 
     implicitWidth: iconSize
     implicitHeight: iconSize

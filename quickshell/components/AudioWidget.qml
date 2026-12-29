@@ -7,5 +7,5 @@ BarIcon {
     sourceSize: speaker ? Qt.size(18, 18) : Qt.size(16, 16)
     Layout.margins: speaker ? 0 : 1
 
-    symbol: AudioStatus.outputIcon
+    symbol: Audio.outputIcon
 }

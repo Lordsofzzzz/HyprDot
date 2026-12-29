@@ -3,11 +3,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
-import Quickshell.Bluetooth
-import Quickshell.Networking
-import Quickshell.Services.Pipewire
 import Quickshell.Services.SystemTray
-import Quickshell.Services.UPower
 import "components"
 import "services"
 
@@ -23,7 +19,7 @@ PanelWindow {
     // Keep the inhibitor on a persistent surface when Quick Settings closes.
     IdleInhibitor {
         window: bar
-        enabled: Panels.keepAwake
+        enabled: IdleInhibit.active
     }
 
     Rectangle {
@@ -115,11 +111,11 @@ PanelWindow {
             RowLayout {
                 spacing: Config.looseSpacing
                 TapHandler {
-                    onTapped: point => Panels.toggleQuickSettings(bar.screen,
+                    onTapped: point => OverlayController.toggle("quick-settings", bar.screen,
                         battery.visible && point.position.x >= battery.x ? "Battery" : "")
                 }
                 BarIcon {
-                    visible: Panels.keepAwake
+                    visible: IdleInhibit.active
                     symbol: "coffee-filled"
                     color: Colors.accent
                     Layout.alignment: Qt.AlignVCenter

@@ -1,16 +1,14 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import Quickshell.Hyprland
 import "../"
+import "../services"
 
 Row {
     id: wsRow
     required property var screen
     spacing: Config.spacing
     readonly property int focusedId: Hyprland.focusedWorkspace?.id ?? 0
-
-    Process { id: wsSwitch }
 
     Repeater {
         model: 10
@@ -50,10 +48,7 @@ Row {
             MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    wsSwitch.command = ["hyprctl", "dispatch", "hl.dsp.focus({ workspace = " + (index + 1) + " })"]
-                    wsSwitch.running = true
-                }
+                onClicked: Session.focusWorkspace(index + 1)
             }
         }
     }

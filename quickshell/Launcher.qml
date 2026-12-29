@@ -8,40 +8,16 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.impl
 import Quickshell
-import Quickshell.Wayland
-import Quickshell.Hyprland
 import "."
+import "components"
 
-PanelWindow {
+OverlayWindow {
     id: root
 
-    visible: false
-
-    anchors {
-        top: true
-        bottom: true
-        left: true
-        right: true
-    }
-
-    exclusiveZone: -1
-    color: "transparent"
-
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
-    WlrLayershell.namespace: "launcher"
-
-    HyprlandFocusGrab {
-        windows: [root]
-        active: root.visible
-        onCleared: root.visible = false
-    }
-
-    GlobalShortcut {
-        name: "launcher"
-        description: "Toggle launcher"
-        onPressed: root.visible = !root.visible
-    }
+    overlayId: "launcher"
+    layerNamespace: "launcher"
+    shortcutName: "launcher"
+    shortcutDescription: "Toggle launcher"
 
     // ── Search ─────────────────────────────────────────────────
     property int currentIndex: 0
@@ -85,7 +61,7 @@ PanelWindow {
     function launch(entry) {
         if (!entry || !visible) return
         entry.execute()
-        root.visible = false
+        root.dismiss()
     }
 
     onVisibleChanged: {
@@ -107,7 +83,7 @@ PanelWindow {
     // ── Click-outside backdrop ─────────────────────────────────
     MouseArea {
         anchors.fill: parent
-        onClicked: root.visible = false
+        onClicked: root.dismiss()
 
         // ── Card ───────────────────────────────────────────────
         Rectangle {
@@ -170,7 +146,7 @@ PanelWindow {
                             list.positionViewAtBeginning()
                         }
 
-                        Keys.onEscapePressed: root.visible = false
+                        Keys.onEscapePressed: root.dismiss()
                         Keys.onDownPressed: root.move(1)
                         Keys.onUpPressed: root.move(-1)
                         Keys.onTabPressed: root.move(1)

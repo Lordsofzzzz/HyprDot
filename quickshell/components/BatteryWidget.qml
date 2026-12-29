@@ -6,19 +6,19 @@ import "../"
 RowLayout {
     spacing: Config.tightSpacing
 
-    visible: BatteryStatus.present
+    visible: Telemetry.batteryPresent
 
     BarIcon {
-        symbol: BatteryStatus.symbol
-        color: BatteryStatus.critical ? Colors.urgent
-             : BatteryStatus.accented || hover.hovered ? Colors.accent : Colors.fg
+        symbol: Telemetry.batterySymbol
+        color: Telemetry.batteryCritical ? Colors.urgent
+             : Telemetry.batteryAccented || hover.hovered ? Colors.accent : Colors.fg
     }
 
     Text {
         font.family: "Inter"
         font.pixelSize: Config.smallFontSize
-        color: BatteryStatus.critical ? Colors.urgent : hover.hovered ? Colors.accent : Colors.fg
-        text: BatteryStatus.full ? "Full" : BatteryStatus.pct + "%"
+        color: Telemetry.batteryCritical ? Colors.urgent : hover.hovered ? Colors.accent : Colors.fg
+        text: Telemetry.batteryBarLabel
         Behavior on color { ColorAnimation { duration: 100 } }
     }
 

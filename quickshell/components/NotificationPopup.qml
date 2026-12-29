@@ -1,7 +1,6 @@
 import Quickshell
 import Quickshell.Wayland
 import QtQuick.Controls.impl
-import Quickshell.Services.Notifications
 import QtQuick
 import QtQuick.Layouts
 import "../"
@@ -9,8 +8,6 @@ import "../services"
 
 Scope {
     id: root
-
-    required property NotificationService notifications
 
     Variants {
         model: Quickshell.screens
@@ -22,7 +19,7 @@ Scope {
 
             // Toasts sit centered under the clock, like the calendar panel.
             // While that panel is open they hide: new items show in its list.
-            visible: root.notifications.active.length > 0 && !Panels.calendarOpen
+            visible: Notifications.active.length > 0 && !OverlayController.suppressToasts
             focusable: false
             color: "transparent"
 
@@ -40,7 +37,7 @@ Scope {
             readonly property int maxH: notifWindow.screen.height - margins.top - 16
 
             implicitWidth: 340
-            implicitHeight: root.notifications.active.length > 0
+            implicitHeight: Notifications.active.length > 0
                 ? Math.min(notifColumn.implicitHeight, maxH)
                 : 0
 
@@ -57,15 +54,14 @@ Scope {
 
                     Repeater {
                         model: ScriptModel {
-                            values: root.notifications.active
+                            values: Notifications.active
                             objectProp: "notifId"
                         }
 
                         Rectangle {
                             id: notifCard
                             required property var modelData
-                            readonly property bool critical:
-                                modelData.urgency === NotificationUrgency.Critical
+                            readonly property bool critical: !!modelData.critical
 
                             width: notifColumn.width
                             height: content.implicitHeight + 32
@@ -74,14 +70,14 @@ Scope {
                             border.color: Config.glassBorder
 
                             HoverHandler {
-                                onHoveredChanged: notifCard.modelData.hovered = hovered
+                                onHoveredChanged: if (notifCard.modelData) Notifications.setHovered(notifCard.modelData.notifId, hovered)
                             }
 
                             MouseArea {
                                 anchors.fill: parent
                                 anchors.topMargin: content.y + header.height
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: notifCard.modelData.finish()
+                                onClicked: Notifications.dismiss(notifCard.modelData.notifId)
                             }
 
                             Column {
@@ -99,7 +95,7 @@ Scope {
                                     NotifIcon {
                                         appIcon: notifCard.modelData.appIcon
                                         appName: notifCard.modelData.appName
-                                        urgency: notifCard.modelData.urgency
+                                        critical: notifCard.critical
                                     }
 
                                     Text {
@@ -123,7 +119,7 @@ Scope {
                                             anchors.margins: -8
                                             hoverEnabled: true
                                             cursorShape: Qt.PointingHandCursor
-                                            onClicked: notifCard.modelData.finish()
+                                            onClicked: Notifications.dismiss(notifCard.modelData.notifId)
                                         }
                                     }
                                 }
@@ -208,7 +204,7 @@ Scope {
                                                 anchors.fill: parent
                                                 hoverEnabled: true
                                                 cursorShape: Qt.PointingHandCursor
-                                                onClicked: notifCard.modelData.invokeAction(parent.modelData.identifier)
+                                                onClicked: Notifications.invokeAction(notifCard.modelData.notifId, parent.modelData.identifier)
                                             }
                                         }
                                     }

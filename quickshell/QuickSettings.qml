@@ -1,42 +1,30 @@
 import QtQuick
 import Quickshell
-import Quickshell.Wayland
-import Quickshell.Hyprland
 import "services"
 import "components"
 import "."
 
-PanelWindow {
+OverlayWindow {
     id: panel
-    required property NotificationService notifs
 
-    visible: false
-    onVisibleChanged: Panels.quickSettingsOpen = visible
-    exclusiveZone: -1
+    overlayId: "quick-settings"
+    layerNamespace: "quick-settings"
+    shortcutName: "quicksettings"
+    shortcutDescription: "Toggle quick settings"
+    fullScreen: false
     implicitWidth: 540
     implicitHeight: card.implicitHeight
-    color: "transparent"
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
-    WlrLayershell.namespace: "quick-settings"
 
-    HyprlandFocusGrab {
-        windows: [panel]
-        active: panel.visible
-        onCleared: panel.visible = false
-    }
-
-    GlobalShortcut {
-        name: "quicksettings"
-        description: "Toggle quick settings"
-        onPressed: Panels.toggleQuickSettings(null, "")
+    function syncPage() {
+        if (panel.visible && card.item && OverlayController.activeId === panel.overlayId && OverlayController.activePage) {
+            card.item.showPage(OverlayController.activePage, null)
+        }
     }
 
     Connections {
-        target: Panels
-        function onToggleQuickSettings(output, page) {
-            Panels.toggle(panel, output)
-            if (panel.visible && page) card.item.showPage(page, null)
+        target: OverlayController
+        function onStateChanged() {
+            panel.syncPage()
         }
     }
 
@@ -45,9 +33,9 @@ PanelWindow {
         focus: true
         active: panel.visible
         width: parent.width
+        onLoaded: panel.syncPage()
         sourceComponent: SettingsCard {
-            notifications: panel.notifs
-            onCloseRequested: panel.visible = false
+            onCloseRequested: panel.dismiss()
         }
     }
 }

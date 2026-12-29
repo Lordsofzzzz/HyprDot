@@ -2,176 +2,94 @@
 // Full-screen overlay. Two carousels: wallpapers (top), palettes (bottom).
 // ↑↓ switch row · ←→ scroll · ↵ apply both + close · Esc close
 // Toggle: hyprctl dispatch global quickshell:wallpaper  (SUPER+T)
-// Backend: ~/.config/scripts/theme-apply
+// Backend: ThemeSelection singleton -> ~/.config/scripts/theme-apply
 
 import QtQuick
 import QtQuick.Layouts
 import Qt.labs.folderlistmodel
 import Quickshell
-import Quickshell.Io
-import Quickshell.Wayland
-import Quickshell.Hyprland
+import "services"
+import "components"
 import "."
 
-PanelWindow {
+OverlayWindow {
     id: root
 
     // ── Interface ──────────────────────────────────────────────
-    visible: false
-    function close() { visible = false }
-
-    // ── Paths ──────────────────────────────────────────────────
-    readonly property string home: Quickshell.env("HOME")
-    readonly property string cfgDir: Quickshell.env("XDG_CONFIG_HOME") || (home + "/.config")
-    readonly property string script: cfgDir + "/scripts/theme-apply"
-    readonly property string wallDir: Quickshell.env("HYPRDOT_WALLPAPERS") || (home + "/Pictures/Wallpapers")
+    overlayId: "wallpaper"
+    layerNamespace: "wallpaper-picker"
+    shortcutName: "wallpaper"
+    shortcutDescription: "Toggle wallpaper/palette picker"
+    function close() { root.dismiss() }
 
     // ── State ──────────────────────────────────────────────────
     property int row: 0               // 0 = wallpaper, 1 = palette
-    property string applyError: ""
-    property bool standalone: false
     signal applied()
     SystemPalette { id: systemColors }
-    readonly property var preview: palList.currentItem
-    readonly property color bg: preview ? preview.pbg : systemColors.window
-    readonly property color fg: preview ? preview.pfg : systemColors.windowText
-    readonly property color accent: preview ? preview.pacc : systemColors.highlight
-    readonly property bool loading: palProc.running || wallModel.status !== FolderListModel.Ready
-    property bool wallpaperRestorePending: false
-    property var savedWallpaper: null
-
-    anchors { top: true; bottom: true; left: true; right: true }
-    exclusiveZone: -1
-    color: "transparent"
-
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
-    WlrLayershell.namespace: "wallpaper-picker"
-
-    HyprlandFocusGrab {
-        windows: [root]
-        active: root.visible
-        onCleared: root.close()
-    }
-
-    GlobalShortcut {
-        name: "wallpaper"
-        description: "Toggle wallpaper/palette picker"
-        onPressed: root.visible = !root.visible
-    }
+    readonly property var preview: ThemeSelection.palettes[palList.currentIndex] ?? null
+    readonly property color bg: preview ? preview.bg : systemColors.window
+    readonly property color fg: preview ? preview.fg : systemColors.windowText
+    readonly property color accent: preview ? preview.accent : systemColors.highlight
+    readonly property bool loading: ThemeSelection.loadingPalettes || wallModel.status !== FolderListModel.Ready
 
     // ── Data: wallpapers ───────────────────────────────────────
     FolderListModel {
         id: wallModel
-        folder: "file://" + root.wallDir
+        folder: "file://" + ThemeSelection.wallDir
         nameFilters: ["*.png", "*.jpg", "*.jpeg", "*.webp", "*.PNG", "*.JPG", "*.JPEG", "*.WEBP"]
         showDirs: false
         sortField: FolderListModel.Name
         onStatusChanged: if (status === FolderListModel.Ready) root.restoreWallpaper()
     }
 
-    // ── Data: palettes (name, bg, accent) ──────────────────────
-    ListModel { id: palModel }
-
-    Process {
-        id: palProc
-        command: ["bash", root.script, "palettes", "--with-selection"]
-        onExited: (code, status) => {
-            if (code !== 0 || status !== 0)
-                root.applyError = "Could not load palettes from " + root.cfgDir + "/themes"
+    Connections {
+        target: ThemeSelection
+        function onPalettesLoaded(selectedIndex) {
+            if (selectedIndex >= 0) palList.currentIndex = selectedIndex
+            root.restoreWallpaper()
         }
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const lines = text.split("\n")
-                root.savedWallpaper = lines.shift()
-                const savedPalette = lines.shift()
-                let selected = 0
-                for (const line of lines) {
-                    const fields = line.split("\t")
-                    if (fields.length !== 4 || !fields[1] || !fields[2] || !fields[3]) continue
-                    if (fields[0] === savedPalette) selected = palModel.count
-                    palModel.append({ pname: fields[0], pbg: fields[1], pacc: fields[2], pfg: fields[3] })
-                }
-                if (palModel.count > 0) {
-                    palList.currentIndex = selected
-                }
-                root.restoreWallpaper()
-            }
-        }
-        stderr: StdioCollector {
-            onStreamFinished: if (text.length > 0) print("[wallpaper] palettes:", text)
+        function onApplyCompleted(outcome) {
+            if (outcome === "applied") root.applied()
+            else if (outcome === "close") root.close()
         }
     }
 
     Timer {
         interval: 5000
-        running: root.visible && root.loading && !root.applyError
-        onTriggered: {
-            if (palProc.running) palProc.running = false
-            root.applyError = "Check " + root.wallDir + " and " + root.cfgDir + "/themes, then reopen the picker."
-        }
+        running: root.visible && root.loading && !ThemeSelection.error
+        onTriggered: ThemeSelection.handleLoadTimeout()
     }
 
     onVisibleChanged: {
-        wallpaperRestorePending = visible
-        savedWallpaper = null
         if (visible) {
             row = 0
-            applyError = ""
-            if (!palProc.running) {
-                palModel.clear()
-                palProc.running = true
-            }
+            ThemeSelection.beginSession()
             keys.forceActiveFocus()
-        }
-    }
-
-    Process {
-        id: applyProc
-        stderr: StdioCollector { id: applyStderr }
-        onExited: (code, status) => {
-            const message = applyStderr.text.trim()
-            if (code !== 0 || status !== 0)
-                root.applyError = message || "Could not apply wallpaper."
-            else if (root.standalone)
-                root.applied()
-            else if (message.includes("Warning:"))
-                root.applyError = message
-            else
-                root.close()
+        } else {
+            ThemeSelection.endSession()
         }
     }
 
     // ── Actions ────────────────────────────────────────────────
     function restoreWallpaper() {
-        if (!wallpaperRestorePending || savedWallpaper === null || wallModel.status !== FolderListModel.Ready)
-            return
-        wallpaperRestorePending = false
-        let selected = wallModel.count ? 0 : -1
+        const paths = []
         for (let i = 0; i < wallModel.count; ++i) {
-            if (wallModel.get(i, "filePath") === savedWallpaper) {
-                selected = i
-                break
-            }
+            paths.push(wallModel.get(i, "filePath"))
         }
-        wallList.currentIndex = selected
+        const res = ThemeSelection.tryRestoreWallpaper(paths, wallModel.status === FolderListModel.Ready)
+        if (res.resolved) wallList.currentIndex = res.index
     }
 
     function step(d) {
-        if (row === 0) wallpaperRestorePending = false
-        var l = row === 0 ? wallList : palList
+        if (row === 0) ThemeSelection.cancelWallpaperRestore()
+        const l = row === 0 ? wallList : palList
         if (d < 0) l.decrementCurrentIndex()
         else l.incrementCurrentIndex()
     }
 
     function applySelection() {
-        if (loading || applyProc.running || wallList.currentIndex < 0 || !preview) return
-        const wallpaper = wallModel.get(wallList.currentIndex, "filePath")
-        applyError = ""
-        const args = ["bash", script, wallpaper, preview.pname]
-        if (standalone) args.push("restore")
-        applyProc.command = args
-        applyProc.running = true
+        if (loading || ThemeSelection.applying || wallList.currentIndex < 0 || !preview) return
+        ThemeSelection.apply(wallModel.get(wallList.currentIndex, "filePath"), preview.name, standalone)
     }
 
     // ── Keyboard ───────────────────────────────────────────────
@@ -266,7 +184,7 @@ PanelWindow {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
                         root.row = 0
-                        root.wallpaperRestorePending = false
+                        ThemeSelection.cancelWallpaperRestore()
                         wallList.currentIndex = card.index
                         if (!root.standalone) root.applySelection()
                     }
@@ -277,7 +195,7 @@ PanelWindow {
             Text {
                 anchors.centerIn: parent
                 visible: wallModel.status === FolderListModel.Ready && wallModel.count === 0
-                text: "No images in " + root.wallDir
+                text: "No images in " + ThemeSelection.wallDir
                 color: Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.4)
                 font.family: "Inter"; font.pixelSize: Config.smallFontSize
             }
@@ -290,8 +208,12 @@ PanelWindow {
             width: wallList.previewWidth
             horizontalAlignment: Text.AlignHCenter
             visible: wallList.currentIndex >= 0
-            text: (wallList.currentItem?.hovered ? wallList.currentItem.fileName + "   " : "")
-                + (wallList.currentIndex + 1) + " / " + wallModel.count
+            text: ThemeSelection.formatCounter(
+                wallList.currentIndex,
+                wallModel.count,
+                !!wallList.currentItem?.hovered,
+                wallList.currentItem?.fileName ?? ""
+            )
             textFormat: Text.PlainText
             elide: Text.ElideMiddle
             font.family: "Inter"
@@ -321,16 +243,13 @@ PanelWindow {
             orientation: ListView.Horizontal
             clip: true
             interactive: false
-            model: palModel
+            model: ThemeSelection.palettes
             highlightMoveDuration: 180
 
             delegate: Item {
                 id: pal
                 required property int index
-                required property string pname
-                required property string pbg
-                required property string pacc
-                required property string pfg
+                required property var modelData
                 readonly property bool isCur: ListView.isCurrentItem
                 width: palList.slotWidth
                 height: palList.height
@@ -343,7 +262,7 @@ PanelWindow {
                     Rectangle {
                         width: 20
                         height: 20
-                        color: pal.pbg
+                        color: pal.modelData.bg
                         clip: true
                         Rectangle {
                             y: parent.height
@@ -351,12 +270,12 @@ PanelWindow {
                             height: 30
                             transformOrigin: Item.TopLeft
                             rotation: -45
-                            color: pal.pacc
+                            color: pal.modelData.accent
                         }
                         Rectangle {
                             anchors.fill: parent
                             color: "transparent"
-                            border.color: pal.pfg
+                            border.color: pal.modelData.fg
                             opacity: 0.28
                         }
                     }
@@ -364,7 +283,7 @@ PanelWindow {
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         width: Math.min(implicitWidth, pal.width - 42)
-                        text: pal.pname
+                        text: pal.modelData.name
                         elide: Text.ElideRight
                         color: pal.isCur || paletteMouse.containsMouse ? root.accent : root.fg
                         font.family: "Inter"
@@ -404,13 +323,10 @@ PanelWindow {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
-            text: applyProc.running ? "Applying wallpaper…" :
-                  root.applyError || (root.loading ? "Loading selection…" :
-                  !palModel.count ? "No palettes found in " + root.cfgDir + "/themes" :
-                  root.standalone && wallModel.count ? "Apply selection  ↵" : "")
+            text: ThemeSelection.formatStatus(wallModel.status === FolderListModel.Ready, wallModel.count, root.standalone)
             MouseArea {
                 anchors.fill: parent
-                enabled: root.standalone && !root.loading && !applyProc.running
+                enabled: root.standalone && !root.loading && !ThemeSelection.applying
                 cursorShape: Qt.PointingHandCursor
                 onClicked: root.applySelection()
             }

@@ -18,7 +18,7 @@ Scope {
     property bool   osdVisible:  false
 
     function showOsd(icon, label, progress) {
-        if (Panels.quickSettingsOpen) return
+        if (OverlayController.suppressOsd) return
         osdIcon     = icon
         osdLabel    = label
         osdProgress = progress
@@ -27,41 +27,26 @@ Scope {
     }
 
     Connections {
-        target: Panels
-        function onQuickSettingsOpenChanged() {
-            if (Panels.quickSettingsOpen) root.osdVisible = false
+        target: OverlayController
+        function onSuppressOsdChanged() {
+            if (OverlayController.suppressOsd) root.osdVisible = false
         }
     }
 
-    function showVolumeOsd() {
-        const output = AudioStatus.output
-        if (!output) return
-        showOsd(AudioStatus.outputIcon, output.muted ? "mute" : AudioStatus.percent + "%",
-                output.muted ? 0 : output.volume)
-    }
-
-    function showMicOsd() {
-        if (!AudioStatus.mic) return
-        const muted = AudioStatus.mic.muted
-        showOsd(muted ? "mic-off" : "mic", muted ? "mic off" : "mic on", muted ? 0 : 1)
-    }
-
     Connections {
-        target: AudioStatus.output
-        function onVolumeChanged() { if (root._ready) showVolumeOsd() }
-        function onMutedChanged()  { if (root._ready) showVolumeOsd() }
-    }
-
-    Connections {
-        target: AudioStatus.mic
-        function onMutedChanged() { if (root._ready) showMicOsd() }
+        target: Audio
+        function onOutputFeedback(icon, label, progress) {
+            if (root._ready) showOsd(icon, label, progress)
+        }
+        function onMicFeedback(icon, label, progress) {
+            if (root._ready) showOsd(icon, label, progress)
+        }
     }
 
     Connections {
         target: BrightnessService
-        function onChanged(pct) {
-            var icon = pct < 34 ? "brightness-low" : "brightness"
-            showOsd(icon, pct + "%", pct / 100)
+        function onFeedback(icon, label, progress) {
+            showOsd(icon, label, progress)
         }
     }
 

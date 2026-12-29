@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "session.mjs" as Logic
 
 Singleton {
     id: root
@@ -10,39 +11,22 @@ Singleton {
     readonly property int pct: Math.max(0, _pct)
     property int _pct: -1 // The first valid reading sets the baseline.
 
-    signal changed(int newPct)
+    signal feedback(string icon, string label, real progress)
 
     readonly property bool available: _pct >= 0
     property int target: -1
-    property int pendingSteps: 0
     property bool writing: false
 
     function setPercent(value) {
-        target = Math.max(1, Math.min(100, Math.round(value)))
-        pendingSteps = 0
-        applyPending()
-    }
-
-    function adjust(steps) {
-        pendingSteps += steps
+        target = Logic.clampBrightnessPercent(value)
         applyPending()
     }
 
     function applyPending() {
-        if (writing) return
-        if (target >= 0) {
-            writing = true
-            setProc.exec(["brightnessctl", "set", target + "%"])
-            target = -1
-            return
-        }
-        if (pendingSteps === 0) return
-        // Match the Hyprland brightness keys and combine steps received during a write.
-        const amount = Math.min(100, Math.abs(pendingSteps) * 2)
-        const direction = pendingSteps > 0 ? "+" : "-"
-        pendingSteps = 0
+        if (writing || target < 0) return
         writing = true
-        setProc.exec(["brightnessctl", "-e4", "-n2", "set", amount + "%" + direction])
+        setProc.exec(["brightnessctl", "set", target + "%"])
+        target = -1
     }
 
     Process {
@@ -50,11 +34,14 @@ Singleton {
         command: ["brightnessctl", "-m"]
         stdout: StdioCollector {
             onStreamFinished: {
-                const value = parseInt(this.text.trim().split(",")[3], 10)
-                if (isNaN(value) || value < 0 || value > 100 || value === root._pct) return
+                const value = Logic.parseBrightnessOutput(this.text)
+                if (value < 0 || value === root._pct) return
                 const previous = root._pct
                 root._pct = value
-                if (previous >= 0) root.changed(value)
+                if (previous >= 0) {
+                    const fb = Logic.formatBrightnessOsd(value)
+                    root.feedback(fb.icon, fb.label, fb.progress)
+                }
             }
         }
     }

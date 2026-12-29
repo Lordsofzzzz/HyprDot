@@ -6,61 +6,19 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.impl
 import Quickshell
-import Quickshell.Wayland
-import Quickshell.Hyprland
-import Quickshell.Io
 import "."
+import "components"
+import "services"
 
-PanelWindow {
+OverlayWindow {
     id: root
 
-    visible: false
+    overlayId: "powermenu"
+    layerNamespace: "powermenu"
+    shortcutName: "powermenu"
+    shortcutDescription: "Toggle powermenu"
 
-    anchors {
-        top: true
-        bottom: true
-        left: true
-        right: true
-    }
-
-    exclusiveZone: -1
-    color: "transparent"
-
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
-    WlrLayershell.namespace: "powermenu"
-
-    HyprlandFocusGrab {
-        id: focusGrab
-        windows: [root]
-        active: root.visible
-        onCleared: root.visible = false
-    }
-
-    GlobalShortcut {
-        name: "powermenu"
-        description: "Toggle powermenu"
-        onPressed: root.visible = !root.visible
-    }
-
-    Process {
-        id: proc
-        stderr: StdioCollector {
-            onStreamFinished: {
-                if (this.text.length > 0)
-                    print("[powermenu] stderr:", this.text)
-            }
-        }
-        onExited: (exitCode, exitStatus) => {
-            if (exitCode !== 0)
-                print("[powermenu] command failed with exit code", exitCode)
-        }
-    }
-
-    function run(cmd) {
-        proc.exec(["sh", "-c", cmd])
-        root.visible = false
-    }
+    readonly property var actions: Session.powerActions
 
     // ── Keyboard navigation state ──────────────────────────────
     property int currentIndex: 0
@@ -68,26 +26,20 @@ PanelWindow {
     onCurrentIndexChanged: confirming = false
 
     function move(delta) {
-        currentIndex = (currentIndex + delta + actions.count) % actions.count
+        currentIndex = (currentIndex + delta + actions.length) % actions.length
     }
 
     function activate(index) {
-        if (!visible) return
+        if (!visible || index < 0 || index >= actions.length) return
         currentIndex = index
-        const action = actions.get(index)
+        const action = actions[index]
         if (action.dangerous && !confirming) {
             confirming = true
             return
         }
         confirming = false
-        switch (action.btnAction) {
-            case "lock":     root.run("hyprlock"); break
-            case "suspend":  root.run("systemctl suspend"); break
-            case "hibernate":root.run("systemctl hibernate"); break
-            case "reboot":   root.run("systemctl reboot"); break
-            case "shutdown": root.run("systemctl poweroff"); break
-            case "logout":   root.run("hyprctl dispatch exit"); break
-        }
+        Session.runPowerAction(action.id)
+        root.dismiss()
     }
 
     // ── Focus catcher for keyboard events ────────────────────
@@ -98,13 +50,13 @@ PanelWindow {
             if (root.confirming) {
                 root.confirming = false
             } else {
-                root.visible = false
+                root.dismiss()
             }
         }
         Keys.onLeftPressed: root.move(-1)
         Keys.onRightPressed: root.move(1)
-        Keys.onUpPressed: root.move(grid.columns < actions.count ? -grid.columns : -1)
-        Keys.onDownPressed: root.move(grid.columns < actions.count ? grid.columns : 1)
+        Keys.onUpPressed: root.move(grid.columns < root.actions.length ? -grid.columns : -1)
+        Keys.onDownPressed: root.move(grid.columns < root.actions.length ? grid.columns : 1)
         Keys.onReturnPressed: event => { if (!event.isAutoRepeat) root.activate(root.currentIndex) }
         Keys.onEnterPressed: event => { if (!event.isAutoRepeat) root.activate(root.currentIndex) }
         Keys.onSpacePressed: event => { if (!event.isAutoRepeat) root.activate(root.currentIndex) }
@@ -123,7 +75,7 @@ PanelWindow {
     // ── Transparent click-outside backdrop ─────────────────
     MouseArea {
         anchors.fill: parent
-        onClicked: root.visible = false
+        onClicked: root.dismiss()
 
         Rectangle {
             id: card
@@ -145,30 +97,20 @@ PanelWindow {
                 rowSpacing: 12
 
                 Repeater {
-                    model: ListModel {
-                        id: actions
-                        ListElement { btnLabel: "Lock";      btnAction: "lock";      dangerous: false }
-                        ListElement { btnLabel: "Suspend";   btnAction: "suspend";   dangerous: false }
-                        ListElement { btnLabel: "Hibernate"; btnAction: "hibernate"; dangerous: false }
-                        ListElement { btnLabel: "Restart";   btnAction: "reboot";    dangerous: true }
-                        ListElement { btnLabel: "Shut down"; btnAction: "shutdown";  dangerous: true }
-                        ListElement { btnLabel: "Log out";   btnAction: "logout";    dangerous: true }
-                    }
+                    model: root.actions
 
                     delegate: Item {
                         id: button
-                        required property string btnAction
-                        required property string btnLabel
-                        required property bool dangerous
+                        required property var modelData
                         required property int index
                         readonly property bool selected: root.currentIndex === index
-                        readonly property color tint: dangerous ? Colors.urgent : Colors.accent
+                        readonly property color tint: modelData.dangerous ? Colors.urgent : Colors.accent
 
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
                         implicitHeight: 76
                         Accessible.role: Accessible.Button
-                        Accessible.name: btnLabel
+                        Accessible.name: modelData.label
                         Accessible.onPressAction: root.activate(index)
 
                         ColumnLayout {
@@ -177,7 +119,7 @@ PanelWindow {
 
                             IconImage {
                                 Layout.alignment: Qt.AlignHCenter
-                                source: "icons/" + (button.btnAction === "suspend" ? "moon" : button.btnAction) + ".svg"
+                                source: "icons/" + button.modelData.icon + ".svg"
                                 sourceSize: Qt.size(24, 24)
                                 color: button.selected ? button.tint : Colors.fg
                                 Behavior on color { ColorAnimation { duration: 100 } }
@@ -185,7 +127,7 @@ PanelWindow {
 
                             Text {
                                 Layout.alignment: Qt.AlignHCenter
-                                text: button.btnLabel
+                                text: button.modelData.label
                                 font.family: "Inter"
                                 font.pixelSize: Config.tinyFontSize
                                 color: button.selected ? button.tint : Colors.dim

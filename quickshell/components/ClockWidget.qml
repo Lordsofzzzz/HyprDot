@@ -40,6 +40,6 @@ Item {
     MouseArea {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
-        onClicked: Panels.toggleCalendar(clock.screen)
+        onClicked: OverlayController.toggle("calendar", clock.screen, "")
     }
 }

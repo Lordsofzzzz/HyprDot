@@ -1,10 +1,48 @@
 #!/usr/bin/env bash
-# One snapshot. Only collect additional readings for the selected resource.
+# One typed JSON snapshot with normalized base units.
+# Only collect additional readings for the selected resource.
 export LC_ALL=C
+PROC_ROOT="${PROC_ROOT:-/proc}"
+SYS_ROOT="${SYS_ROOT:-/sys}"
+DISK_PATH="${DISK_PATH:-$HOME}"
 detail=${1:-}
-# Inventory skips the snapshot and all driver queries.
+
+json_str() {
+    local s=${1-}
+    s=${s//\\/\\\\}
+    s=${s//\"/\\\"}
+    s=${s//$'\r'/\\r}
+    s=${s//$'\n'/\\n}
+    s=${s//$'\t'/\\t}
+    printf '"%s"' "$s"
+}
+
+json_num() {
+    local v=${1-}
+    if [[ $v =~ ^-?[0-9]+(\.[0-9]+)?$ ]]; then
+        printf '%s' "$v"
+    else
+        printf 'null'
+    fi
+}
+
+mul_int() {
+    local a=${1-} b=${2-}
+    if [[ $a =~ ^[0-9]+$ && $b =~ ^[0-9]+$ ]]; then
+        awk -v a="$a" -v b="$b" 'BEGIN { printf "%.0f", a * b }'
+    fi
+}
+
+mib_to_bytes() {
+    local m=${1-}
+    if [[ $m =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+        awk -v m="$m" 'BEGIN { printf "%.0f", m * 1048576 }'
+    fi
+}
+
 # Keep each DRM card separate, including laptops with two GPUs of the same vendor.
-for card in /sys/class/drm/card[0-9]*; do
+cards_json=""
+for card in "$SYS_ROOT"/class/drm/card[0-9]*; do
     dev=$card/device
     [[ -r $card/dev && -r $dev/vendor ]] || continue
     id=${card##*/}
@@ -16,65 +54,104 @@ for card in /sys/class/drm/card[0-9]*; do
     esac
     state=unknown
     [[ -r $dev/power/runtime_status ]] && read -r state < "$dev/power/runtime_status"
-    echo "card $id $vendor $state"
-    [[ $detail == cards ]] && continue
-    if [[ $detail == "$id" ]] && command -v udevadm >/dev/null; then
-        udevadm info -q property -p "$dev" | awk -F= '/^ID_MODEL_FROM_DATABASE=/ {print "model",$2}'
+
+    if [[ $detail == cards ]]; then
+        entry="{\"id\":$(json_str "$id"),\"vendor\":$(json_str "$vendor"),\"state\":$(json_str "$state")}"
+        cards_json="${cards_json:+$cards_json,}$entry"
+        continue
     fi
+
+    busy="" temp="" rc6="" model="" clock="" vram_used="" vram_total="" watts="" mem_clock=""
+    if [[ $detail == "$id" ]] && command -v udevadm >/dev/null; then
+        model=$(udevadm info -q property -p "$dev" 2>/dev/null | awk -F= '/^ID_MODEL_FROM_DATABASE=/ {sub(/^[^=]*=/,""); print; exit}')
+    fi
+
     # Avoid waking a sleeping GPU for telemetry.
-    [[ $state == suspended || $state == suspending ]] && continue
-    case $vendor in
-        Intel)
-            if [[ -r $card/power/rc6_residency_ms && -r $card/power/rc6_enable && $(<"$card/power/rc6_enable") != 0 ]]; then
-                echo "$id NaN NaN $(<"$card/power/rc6_residency_ms")"
-            fi
-            freq=$card/gt/gt0/rps_act_freq_mhz
-            [[ $detail == "$id" && -r $freq ]] && echo "clock $(<"$freq")" ;;
-        AMD)
-            busy=NaN temp=NaN
-            [[ -r $dev/gpu_busy_percent ]] && read -r busy < "$dev/gpu_busy_percent"
-            for hw in "$dev"/hwmon/hwmon*; do
-                [[ -r $hw/temp1_input ]] || continue
-                read -r raw < "$hw/temp1_input" || continue
-                temp=$((raw / 1000))
-                break
-            done
-            echo "$id $busy $temp"
-            if [[ $detail == "$id" && -r $dev/mem_info_vram_used && -r $dev/mem_info_vram_total ]]; then
-                read -r used < "$dev/mem_info_vram_used" && read -r total < "$dev/mem_info_vram_total" &&
-                    echo "video $((used / 1048576)) $((total / 1048576))"
-            fi ;;
-        NVIDIA)
-            [[ $state == active ]] && command -v nvidia-smi >/dev/null || continue
-            slot=$(readlink -f "$dev")
-            fields=utilization.gpu,temperature.gpu
-            [[ $detail == "$id" ]] && fields+=,memory.used,memory.total,power.draw,clocks.gr,clocks.mem,name
-            timeout 1 nvidia-smi --id="${slot##*/}" --query-gpu="$fields" --format=csv,noheader,nounits |
-                awk -v id="$id" -F', *' 'NF>=2 {
-                    for(i=1;i<=NF && i<=7;i++) if ($i !~ /^[0-9.]+$/) $i="NaN"
-                    print id,$1,$2
-                    if (NF==8) {print "video",$3,$4,$5,$6,$7; print "model",$8}
-                }' ;;
-    esac
+    if [[ $state != suspended && $state != suspending ]]; then
+        case $vendor in
+            Intel)
+                if [[ -r $card/power/rc6_residency_ms && -r $card/power/rc6_enable && $(<"$card/power/rc6_enable") != 0 ]]; then
+                    read -r rc6 < "$card/power/rc6_residency_ms"
+                fi
+                freq=$card/gt/gt0/rps_act_freq_mhz
+                [[ $detail == "$id" && -r $freq ]] && read -r clock < "$freq" ;;
+            AMD)
+                [[ -r $dev/gpu_busy_percent ]] && read -r busy < "$dev/gpu_busy_percent"
+                for hw in "$dev"/hwmon/hwmon*; do
+                    [[ -r $hw/temp1_input ]] || continue
+                    read -r raw < "$hw/temp1_input" || continue
+                    if [[ $raw =~ ^-?[0-9]+$ ]]; then
+                        temp=$(awk -v r="$raw" 'BEGIN { printf "%.3f", r / 1000 }')
+                    fi
+                    break
+                done
+                if [[ $detail == "$id" && -r $dev/mem_info_vram_used && -r $dev/mem_info_vram_total ]]; then
+                    read -r vram_used < "$dev/mem_info_vram_used"
+                    read -r vram_total < "$dev/mem_info_vram_total"
+                fi ;;
+            NVIDIA)
+                if [[ $state == active ]] && command -v nvidia-smi >/dev/null; then
+                    slot=$(readlink -f "$dev")
+                    fields=utilization.gpu,temperature.gpu
+                    [[ $detail == "$id" ]] && fields+=,memory.used,memory.total,power.draw,clocks.gr,clocks.mem,name
+                    nvsmi_line=$(timeout 1 nvidia-smi --id="${slot##*/}" --query-gpu="$fields" --format=csv,noheader,nounits 2>/dev/null | head -n1)
+                    if [[ -n $nvsmi_line ]]; then
+                        IFS=',' read -r f1 f2 f3 f4 f5 f6 f7 f8 <<< "$nvsmi_line"
+                        busy=${f1# }; busy=${busy% }
+                        temp=${f2# }; temp=${temp% }
+                        if [[ -n ${f8-} ]]; then
+                            vu=${f3# }; vu=${vu% }
+                            vt=${f4# }; vt=${vt% }
+                            vram_used=$(mib_to_bytes "$vu")
+                            vram_total=$(mib_to_bytes "$vt")
+                            watts=${f5# }; watts=${watts% }
+                            clock=${f6# }; clock=${clock% }
+                            mem_clock=${f7# }; mem_clock=${mem_clock% }
+                            model=${f8# }; model=${model% }
+                        fi
+                    fi
+                fi ;;
+        esac
+    fi
+
+    entry="{\"id\":$(json_str "$id"),\"vendor\":$(json_str "$vendor"),\"state\":$(json_str "$state")"
+    entry+=",\"busyPercent\":$(json_num "$busy"),\"tempC\":$(json_num "$temp"),\"rc6Ms\":$(json_num "$rc6")"
+    if [[ -n $model ]]; then
+        entry+=",\"model\":$(json_str "$model")"
+    else
+        entry+=",\"model\":null"
+    fi
+    entry+=",\"clockMHz\":$(json_num "$clock"),\"vramUsedBytes\":$(json_num "$vram_used"),\"vramTotalBytes\":$(json_num "$vram_total")"
+    entry+=",\"watts\":$(json_num "$watts"),\"memoryClockMHz\":$(json_num "$mem_clock")}"
+    cards_json="${cards_json:+$cards_json,}$entry"
 done
-[[ $detail == cards ]] && exit 0
 
-echo "detail $detail"
-read -r uptime _ < /proc/uptime
-read -r _ user nice system idle wait irq soft steal _ < /proc/stat
-echo "time $uptime"
-echo "cpu $((user + nice + system + irq + soft + steal)) $((idle + wait))"
-awk '/^MemTotal:/ { total=$2 } /^MemAvailable:/ { print "ram",total-$2,total; exit }' /proc/meminfo
+if [[ $detail == cards ]]; then
+    printf '{"detail":"cards","cards":[%s]}\n' "$cards_json"
+    exit 0
+fi
 
-cpu_temp() {
+uptime_sec=""
+[[ -r $PROC_ROOT/uptime ]] && read -r uptime_sec _ < "$PROC_ROOT/uptime"
+
+busy_ticks="" idle_ticks=""
+if [[ -r $PROC_ROOT/stat ]]; then
+    read -r _ user nice system idle wait irq soft steal _ < "$PROC_ROOT/stat"
+    if [[ $user =~ ^[0-9]+$ && $idle =~ ^[0-9]+$ ]]; then
+        busy_ticks=$((user + nice + system + irq + soft + steal))
+        idle_ticks=$((idle + wait))
+    fi
+fi
+
+cpu_temp_raw() {
     local zone hw sensor label
-    for zone in /sys/class/thermal/thermal_zone*; do
+    for zone in "$SYS_ROOT"/class/thermal/thermal_zone*; do
         [[ -r $zone/type && -r $zone/temp ]] || continue
         case $(<"$zone/type") in
             x86_pkg_temp|cpu-thermal|cpu_thermal|soc_thermal) cat "$zone/temp" && return ;;
         esac
     done
-    for hw in /sys/class/hwmon/hwmon*; do
+    for hw in "$SYS_ROOT"/class/hwmon/hwmon*; do
         [[ -r $hw/name ]] || continue
         case $(<"$hw/name") in
             coretemp|k10temp|zenpower)
@@ -89,59 +166,130 @@ cpu_temp() {
         esac
     done
 }
-if temp=$(cpu_temp 2>/dev/null) && [[ $temp =~ ^-?[0-9]+$ ]]; then
-    echo "temp $temp"
+
+cpu_temp_c=""
+if raw_temp=$(cpu_temp_raw 2>/dev/null) && [[ $raw_temp =~ ^-?[0-9]+$ ]]; then
+    cpu_temp_c=$(awk -v r="$raw_temp" 'BEGIN { printf "%.3f", r / 1000 }')
 fi
 
-rx=0 tx=0
-for net in /sys/class/net/*; do
-    [[ -e $net/device ]] || continue
+cpu_model="" cpu_clock="" cpu_threads="" cpu_cores_json="[]"
+if [[ $detail == cpu && -r $PROC_ROOT/cpuinfo && -r $PROC_ROOT/stat ]]; then
+    cpu_detail=$(awk '
+        FNR==NR {
+            if ($1=="processor") id=$3
+            if ($1=="model" && $2=="name" && !model) {sub(/^[^:]*: /,""); model=$0}
+            if ($1=="cpu" && $2=="MHz") {mhz+=$4; threads++}
+            if ($1=="physical") package=$4
+            if ($1=="core" && $2=="id") core[id]=package ":" $4
+            next
+        }
+        /^cpu[0-9]+ / {
+            id=substr($1,4)+0
+            key=(id in core) ? core[id] : id
+            if (!(key in indexOf)) indexOf[key]=++count
+            n=indexOf[key]
+            busy[n]+=$2+$3+$4+$7+$8+$9
+            idle[n]+=$5+$6
+        }
+        END {
+            print "MODEL\t" model
+            if (threads) printf "CLOCK\t%.3f\t%d\n", mhz/threads, threads
+            for (i=1;i<=count;i++) printf "CORE\t%.0f\t%.0f\n", busy[i], idle[i]
+        }' "$PROC_ROOT/cpuinfo" "$PROC_ROOT/stat")
+    cores_list=""
+    while IFS=$'\t' read -r tag v1 v2; do
+        case $tag in
+            MODEL) cpu_model=$v1 ;;
+            CLOCK) cpu_clock=$v1; cpu_threads=$v2 ;;
+            CORE)
+                pair="[$(json_num "$v1"),$(json_num "$v2")]"
+                cores_list="${cores_list:+$cores_list,}$pair" ;;
+        esac
+    done <<< "$cpu_detail"
+    cpu_cores_json="[$cores_list]"
+fi
+
+ram_used="" ram_total="" ram_cached="" swap_used="" swap_total=""
+if [[ -r $PROC_ROOT/meminfo ]]; then
+    read -r mem_used_k mem_total_k cache_k swap_used_k swap_total_k < <(awk '
+        /^MemTotal:/ { total=$2 }
+        /^MemAvailable:/ { avail=$2 }
+        /^Cached:/ { cache=$2 }
+        /^SwapTotal:/ { stotal=$2 }
+        /^SwapFree:/ { sfree=$2 }
+        END {
+            if (total != "") printf "%s %s %s %s %s\n", total - avail, total, cache + 0, stotal - sfree, stotal + 0
+        }' "$PROC_ROOT/meminfo")
+    ram_used=$(mul_int "$mem_used_k" 1024)
+    ram_total=$(mul_int "$mem_total_k" 1024)
+    if [[ $detail == ram ]]; then
+        ram_cached=$(mul_int "$cache_k" 1024)
+        swap_used=$(mul_int "$swap_used_k" 1024)
+        swap_total=$(mul_int "$swap_total_k" 1024)
+    fi
+fi
+
+disk_used="" disk_total="" disk_avail="" disk_fs="" disk_read="" disk_write=""
+if read -r disk_used_k disk_total_k disk_avail_k < <(df -k --output=used,size,avail "$DISK_PATH" 2>/dev/null | awk 'NR==2 {print $1,$2,$3}'); then
+    disk_used=$(mul_int "$disk_used_k" 1024)
+    disk_total=$(mul_int "$disk_total_k" 1024)
+    disk_avail=$(mul_int "$disk_avail_k" 1024)
+fi
+if [[ $detail == disk ]]; then
+    if read -r disk_fs dev < <(findmnt -nro FSTYPE,MAJ:MIN -T "$DISK_PATH" 2>/dev/null); then
+        if [[ -n ${dev-} && -r $SYS_ROOT/dev/block/$dev/stat ]]; then
+            read -r _ _ reads _ _ _ writes _ < "$SYS_ROOT/dev/block/$dev/stat"
+            disk_read=$(mul_int "$reads" 512)
+            disk_write=$(mul_int "$writes" 512)
+        fi
+    fi
+fi
+
+rx=0 tx=0 addresses_json=""
+for net in "$SYS_ROOT"/class/net/*; do
+    [[ -e $net/device && -r $net/statistics/rx_bytes && -r $net/statistics/tx_bytes ]] || continue
     read -r received < "$net/statistics/rx_bytes" || continue
     read -r sent < "$net/statistics/tx_bytes" || continue
     ((rx += received))
     ((tx += sent))
-    if [[ $detail == net && $(<"$net/operstate") == up ]]; then
+    if [[ $detail == net && -r $net/operstate && $(<"$net/operstate") == up ]]; then
         iface=${net##*/}
-        ip -o addr show dev "$iface" scope global | awk 'NR==1 {split($4,a,"/"); print "address",$2,a[1]}'
+        ip_line=$(ip -o addr show dev "$iface" scope global 2>/dev/null | awk 'NR==1 {split($4,a,"/"); print $2 "\t" a[1]}')
+        if [[ -n $ip_line ]]; then
+            IFS=$'\t' read -r a_name a_ip <<< "$ip_line"
+            pair="[$(json_str "$a_name"),$(json_str "$a_ip")]"
+            addresses_json="${addresses_json:+$addresses_json,}$pair"
+        fi
     fi
 done
-echo "net $rx $tx"
-df -k --output=used,size,avail "$HOME" | awk 'NR==2 {print "disk",$1,$2,$3}'
 
-case $detail in
-    cpu)
-        # Group logical threads by package and physical core before computing deltas.
-        awk '
-            FNR==NR {
-                if ($1=="processor") id=$3
-                if ($1=="model" && $2=="name" && !model) {sub(/^[^:]*: /,""); model=$0}
-                if ($1=="cpu" && $2=="MHz") {mhz+=$4; threads++}
-                if ($1=="physical") package=$4
-                if ($1=="core" && $2=="id") core[id]=package ":" $4
-                next
-            }
-            /^cpu[0-9]+ / {
-                id=substr($1,4)+0
-                key=(id in core) ? core[id] : id
-                if (!(key in indexOf)) indexOf[key]=++count
-                n=indexOf[key]
-                busy[n]+=$2+$3+$4+$7+$8+$9
-                idle[n]+=$5+$6
-            }
-            END {
-                print "model",model
-                if (threads) print "clock",mhz/threads,threads
-                printf "cores"
-                for (i=1;i<=count;i++) printf " %.0f %.0f",busy[i],idle[i]
-                print ""
-            }' /proc/cpuinfo /proc/stat ;;
-    ram)
-        awk '/^Cached:/ {cache=$2} /^SwapTotal:/ {total=$2} /^SwapFree:/ {print "memory",cache,total-$2,total}' /proc/meminfo ;;
-    disk)
-        read -r fs dev < <(findmnt -nro FSTYPE,MAJ:MIN -T "$HOME")
-        echo "fs $fs"
-        if [[ -r /sys/dev/block/$dev/stat ]]; then
-            read -r _ _ reads _ _ _ writes _ < "/sys/dev/block/$dev/stat"
-            echo "io $reads $writes"
-        fi ;;
-esac
+cpu_model_json=null
+[[ -n $cpu_model ]] && cpu_model_json=$(json_str "$cpu_model")
+disk_fs_json=null
+[[ -n $disk_fs ]] && disk_fs_json=$(json_str "$disk_fs")
+
+printf '{"detail":%s,"timeSeconds":%s,"cards":[%s],"cpu":{"busyTicks":%s,"idleTicks":%s,"tempC":%s,"model":%s,"clockMHz":%s,"threads":%s,"cores":%s},"ram":{"usedBytes":%s,"totalBytes":%s,"cachedBytes":%s,"swapUsedBytes":%s,"swapTotalBytes":%s},"disk":{"usedBytes":%s,"totalBytes":%s,"availBytes":%s,"fs":%s,"readBytes":%s,"writeBytes":%s},"net":{"rxBytes":%s,"txBytes":%s,"addresses":[%s]}}\n' \
+    "$(json_str "$detail")" \
+    "$(json_num "$uptime_sec")" \
+    "$cards_json" \
+    "$(json_num "$busy_ticks")" \
+    "$(json_num "$idle_ticks")" \
+    "$(json_num "$cpu_temp_c")" \
+    "$cpu_model_json" \
+    "$(json_num "$cpu_clock")" \
+    "$(json_num "$cpu_threads")" \
+    "$cpu_cores_json" \
+    "$(json_num "$ram_used")" \
+    "$(json_num "$ram_total")" \
+    "$(json_num "$ram_cached")" \
+    "$(json_num "$swap_used")" \
+    "$(json_num "$swap_total")" \
+    "$(json_num "$disk_used")" \
+    "$(json_num "$disk_total")" \
+    "$(json_num "$disk_avail")" \
+    "$disk_fs_json" \
+    "$(json_num "$disk_read")" \
+    "$(json_num "$disk_write")" \
+    "$(json_num "$rx")" \
+    "$(json_num "$tx")" \
+    "$addresses_json"

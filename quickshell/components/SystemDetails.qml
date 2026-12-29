@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic as Controls
-import Quickshell.Services.UPower
 import "../services"
 import "../"
 
@@ -11,9 +10,8 @@ StackLayout {
     signal opened()
     property Item selection: null
     readonly property string metric: selection?.metric ?? ""
-    readonly property string heading: selection ? monitor.snapshot.model || selection.text : "System"
-    required property SystemMonitor monitor
-    readonly property string uptime: monitor.uptime
+    readonly property string heading: selection ? Telemetry.describeHeading(metric, selection.text) : "System"
+    readonly property string uptime: Telemetry.uptime
 
     Component.onCompleted: {
         overview.ensurePolished()
@@ -51,7 +49,7 @@ StackLayout {
     component Stat: Resource {
         id: row
         required property string detail
-        property real value: root.monitor.current[metric] ?? NaN
+        property real value: Telemetry.current[metric] ?? NaN
         property bool gauge: false
         contentItem: RowLayout {
             spacing: 14
@@ -66,7 +64,7 @@ StackLayout {
                 Sparkline {
                     anchors.fill: parent
                     visible: !row.gauge
-                    samples: root.monitor.samples
+                    samples: Telemetry.samples
                     metric: row.metric
                 }
                 Rectangle {
@@ -100,31 +98,26 @@ StackLayout {
     ColumnLayout {
         id: overview
         spacing: 8
-        Stat { text: "CPU"; metric: "cpu"; detail: root.monitor.temp(root.monitor.current.temp) }
+        Stat { text: "CPU"; metric: "cpu"; detail: Telemetry.formatTemp(Telemetry.current.temp) }
         Repeater {
-            model: root.monitor.gpuIds
+            model: Telemetry.gpuIds
             Stat {
                 required property string modelData
-                readonly property var card: root.monitor.cards[modelData]
+                readonly property var info: Telemetry.describeGpuOverview(modelData)
                 metric: modelData
-                text: card?.label ?? "GPU"
-                detail: ["suspended", "suspending"].includes(card?.state) ? "Inactive"
-                    : !root.monitor.current.time ? ""
-                    : card?.awakeTime ? "Awake time"
-                    : root.monitor.temp(card?.temperature) || (Number.isFinite(value) ? "" : "Unavailable")
+                text: info.label
+                detail: info.detail
             }
         }
-        Stat { text: "Memory"; metric: "ram"; detail: root.monitor.size(root.monitor.current.memory) }
-        Stat { text: "Storage"; metric: "disk"; gauge: true; detail: root.monitor.size(root.monitor.current.storage) }
+        Stat { text: "Memory"; metric: "ram"; detail: Telemetry.formatBytes(Telemetry.current.memoryBytes) }
+        Stat { text: "Storage"; metric: "disk"; gauge: true; detail: Telemetry.formatBytes(Telemetry.current.storageBytes) }
         Stat {
-            visible: BatteryStatus.present
+            visible: Telemetry.batteryPresent
             text: "Battery"
             metric: "battery"
             gauge: true
-            value: BatteryStatus.pct
-            detail: BatteryStatus.powerText ? (BatteryStatus.charging ? "+" : "−") + BatteryStatus.powerText
-                : BatteryStatus.state === UPowerDeviceState.PendingCharge ? "On hold"
-                : BatteryStatus.full ? "Full" : UPowerDeviceState.toString(BatteryStatus.state)
+            value: Telemetry.batteryPercent
+            detail: Telemetry.batteryOverviewDetail
         }
         Resource {
             id: network
@@ -135,18 +128,18 @@ StackLayout {
                 Label {
                     Layout.fillWidth: true
                     color: network.highlighted ? Colors.accent : Colors.dim
-                    text: "↑  " + root.monitor.rate(root.monitor.current.up)
+                    text: "↑  " + Telemetry.formatRate(Telemetry.current.up)
                 }
                 Label {
                     color: network.highlighted ? Colors.accent : Colors.dim
-                    text: "↓  " + root.monitor.rate(root.monitor.current.down)
+                    text: "↓  " + Telemetry.formatRate(Telemetry.current.down)
                 }
             }
         }
     }
 
     Component { id: batteryPage; BatteryDetails {} }
-    Component { id: resourcePage; ResourceDetails { monitor: root.monitor } }
+    Component { id: resourcePage; ResourceDetails { metric: root.metric } }
 
     Loader {
         Layout.fillWidth: true

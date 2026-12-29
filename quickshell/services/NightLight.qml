@@ -4,6 +4,7 @@ import QtQuick
 import QtCore
 import Quickshell
 import Quickshell.Io
+import "session.mjs" as Logic
 
 Singleton {
     id: root
@@ -24,9 +25,7 @@ Singleton {
 
     SystemClock { id: clock; precision: SystemClock.Minutes }
     readonly property string now: Qt.formatDateTime(clock.date, "HH:mm")
-    readonly property bool inWindow: startTime < endTime
-        ? now >= startTime && now < endTime
-        : now >= startTime || now < endTime
+    readonly property bool inWindow: Logic.isInNightLightWindow(now, startTime, endTime)
 
     // A manual toggle lasts until the next schedule boundary.
     function applySchedule() {

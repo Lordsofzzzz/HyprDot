@@ -6,50 +6,17 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Wayland
-import Quickshell.Hyprland
-import Quickshell.Services.Notifications
 import "."
 import "services"
 import "components"
 
-PanelWindow {
+OverlayWindow {
     id: root
 
-    required property NotificationService notifs
-
-    visible: false
-
-    anchors {
-        top: true
-        bottom: true
-        left: true
-        right: true
-    }
-
-    exclusiveZone: -1
-    color: "transparent"
-
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
-    WlrLayershell.namespace: "calendar-panel"
-
-    HyprlandFocusGrab {
-        windows: [root]
-        active: root.visible
-        onCleared: root.visible = false
-    }
-
-    GlobalShortcut {
-        name: "calendar"
-        description: "Toggle calendar and notifications"
-        onPressed: Panels.toggleCalendar(null)
-    }
-
-    Connections {
-        target: Panels
-        function onToggleCalendar(output) { Panels.toggle(root, output) }
-    }
+    overlayId: "calendar"
+    layerNamespace: "calendar-panel"
+    shortcutName: "calendar"
+    shortcutDescription: "Toggle calendar and notifications"
 
     // ── Calendar state ─────────────────────────────────────────
     SystemClock {
@@ -89,18 +56,7 @@ PanelWindow {
         return out
     }
 
-    function ago(ts) {
-        const s = Math.max(0, (clk.date.getTime() - ts) / 1000)
-        if (s < 60) return "now"
-        const m = Math.floor(s / 60)
-        if (m < 60) return m + "m"
-        const h = Math.floor(m / 60)
-        if (h < 24) return h + "h"
-        return Math.floor(h / 24) + "d"
-    }
-
     onVisibleChanged: {
-        Panels.calendarOpen = visible
         if (visible) {
             viewYear = clk.date.getFullYear()
             viewMonth = clk.date.getMonth()
@@ -111,7 +67,7 @@ PanelWindow {
     Item {
         id: keys
         focus: true
-        Keys.onEscapePressed: root.visible = false
+        Keys.onEscapePressed: root.dismiss()
         Keys.onLeftPressed: root.shiftMonth(-1)
         Keys.onRightPressed: root.shiftMonth(1)
     }
@@ -119,7 +75,7 @@ PanelWindow {
     // ── Click-outside backdrop ─────────────────────────────────
     MouseArea {
         anchors.fill: parent
-        onClicked: root.visible = false
+        onClicked: root.dismiss()
 
         // ── Card ───────────────────────────────────────────────
         Rectangle {
@@ -275,7 +231,7 @@ PanelWindow {
                             anchors.margins: -4
                             cursorShape: Qt.PointingHandCursor
                             hoverEnabled: true
-                            onClicked: root.notifs.clearHistory()
+                            onClicked: Notifications.clearHistory()
                         }
                     }
                 }
@@ -290,12 +246,12 @@ PanelWindow {
                     clip: true
                     spacing: 16
                     interactive: contentHeight > height
-                    model: root.notifs.history
+                    model: Notifications.history
 
                     delegate: Item {
                         id: item
                         required property var modelData
-                        readonly property bool critical: modelData.urgency === NotificationUrgency.Critical
+                        readonly property bool critical: !!modelData.critical
 
                         width: ListView.view.width
                         height: nlist.rowHeight
@@ -310,7 +266,7 @@ PanelWindow {
                                 iconSize: 18
                                 appIcon: item.modelData.appIcon
                                 appName: item.modelData.appName
-                                urgency: item.modelData.urgency
+                                critical: item.critical
                             }
 
                             ColumnLayout {
@@ -329,7 +285,7 @@ PanelWindow {
                                     Layout.fillWidth: true
                                     visible: text !== ""
                                     textFormat: Text.PlainText
-                                    text: item.modelData.body.replace(/\s*\n\s*/g, " ")
+                                    text: item.modelData.previewBody
                                     elide: Text.ElideRight
                                     color: Colors.dim
                                     font.pixelSize: Config.tinyFontSize
@@ -337,7 +293,7 @@ PanelWindow {
                             }
 
                             Text {
-                                text: root.ago(item.modelData.ts)
+                                text: Notifications.formatRelativeTime(item.modelData.ts, clk.date.getTime())
                                 color: Colors.dim
                                 font.pixelSize: Config.tinyFontSize
                             }
@@ -346,7 +302,7 @@ PanelWindow {
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root.notifs.removeHistory(item.modelData.notifId)
+                            onClicked: Notifications.removeHistory(item.modelData.notifId)
                         }
                     }
                 }

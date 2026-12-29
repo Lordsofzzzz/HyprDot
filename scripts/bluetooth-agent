@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# Protocol-speaking BlueZ Agent1 wrapper.
+# Emits:
+#   ready         once org.bluez.Agent1 registration succeeds
+#   error <msg>   on missing backend, registration failure, or early exit
+# Inherits parent stdin (FD 0) so parent exit/EOF terminates bluetoothctl cleanly.
+set -euo pipefail
+
+BACKEND="${BLUETOOTH_AGENT_BIN:-bluetoothctl}"
+if ! command -v "$BACKEND" >/dev/null 2>&1; then
+    printf 'error %s is missing from PATH\n' "$BACKEND"
+    exit 1
+fi
+
+child_pid=""
+cleanup() {
+    if [[ -n $child_pid ]]; then
+        kill "$child_pid" 2>/dev/null || true
+        wait "$child_pid" 2>/dev/null || true
+        child_pid=""
+    fi
+    exec 3<&- 2>/dev/null || true
+}
+on_signal() {
+    local code=$1
+    trap - EXIT TERM INT
+    cleanup
+    exit "$code"
+}
+trap cleanup EXIT
+trap 'on_signal 143' TERM
+trap 'on_signal 130' INT
+
+sanitize_line() {
+    local raw=${1-}
+    printf '%s' "$raw" | sed -E $'s/\x1b\\[[0-9;]*[A-Za-z]//g' | tr -d '\r\b' | sed -E 's/^[[:space:]]+//;s/[[:space:]]+$//'
+}
+
+ready_sent=false
+exec 3< <(exec "$BACKEND" --agent auto 2>&1)
+child_pid=$!
+
+while IFS= read -r -u 3 line; do
+    case $line in
+        *"Agent registered"*)
+            if [[ $ready_sent == false ]]; then
+                ready_sent=true
+                printf 'ready\n'
+            fi ;;
+        *"Failed to register agent"*|*"No default controller"*|*"org.bluez.Error"*)
+            clean=$(sanitize_line "$line")
+            printf 'error %s\n' "${clean:-Bluetooth agent registration failed}"
+            exit 1 ;;
+    esac
+done
+
+status=0
+wait "$child_pid" || status=$?
+child_pid=""
+
+if [[ $ready_sent == false ]]; then
+    printf 'error Bluetooth agent exited before registering (exit %s)\n' "$status"
+    if [[ $status -ne 0 ]]; then
+        exit "$status"
+    fi
+    exit 1
+fi
+exit 0

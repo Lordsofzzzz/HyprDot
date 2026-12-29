@@ -3,60 +3,44 @@ import QtQuick.Layouts
 import QtQuick.Controls.Basic
 import QtQuick.Controls.impl
 import Quickshell
-import Quickshell.Io
-import Quickshell.Networking
-import Quickshell.Bluetooth
-import Quickshell.Services.Pipewire
-import Quickshell.Services.Mpris
 import "../services"
 import "../"
 
 Rectangle {
     id: root
-    required property NotificationService notifications
     signal closeRequested()
 
-    readonly property var wifi: Networking.devices.values.find(d => d.type === DeviceType.Wifi)
-    readonly property var network: wifi?.networks.values.find(n => n.connected)
-    BluetoothDevices {
-        id: bluetoothDevices
-        pageOpen: root.page === "Bluetooth"
-        managedDevice: details.pairedDevice
-        onUnpaired: details.managed = null
-    }
-    AudioRouting {
-        id: audioRouting
-        output: root.page === "Audio output"
-        input: root.page === "Audio input"
-    }
-    readonly property var audio: AudioStatus.output
-    readonly property var mic: AudioStatus.mic
-    readonly property var players: Mpris.players.values
-    property var chosenPlayer: null
-    readonly property var player: players.includes(chosenPlayer) ? chosenPlayer
-        : players.find(p => p.isPlaying) ?? players[0]
-
     property string page: ""
-    SystemMonitor {
-        id: systemMonitor
-        active: root.page === "System"
-        metric: active ? info.item?.metric ?? "" : ""
+    readonly property var deviceDomain: page === "Wi-Fi" ? Network
+        : page === "Bluetooth" ? Bluetooth
+        : (page === "Audio output" || page === "Audio input") ? Audio
+        : null
+
+    Binding { target: Network; property: "pageOpen"; value: root.page === "Wi-Fi" }
+    Binding { target: Bluetooth; property: "pageOpen"; value: root.page === "Bluetooth" }
+    Binding { target: Audio; property: "outputPageOpen"; value: root.page === "Audio output" }
+    Binding { target: Audio; property: "inputPageOpen"; value: root.page === "Audio input" }
+    Binding { target: MediaPlayback; property: "active"; value: root.currentView === body }
+    Binding { target: Telemetry; property: "systemActive"; value: root.page === "System" }
+    Binding { target: Telemetry; property: "systemMetric"; value: root.page === "System" ? (info.item?.metric ?? "") : "" }
+    readonly property bool countdownOpen: page === "Keep awake" || page === "Do not disturb"
+    readonly property bool countdownActive: page === "Keep awake" ? IdleInhibit.active
+        : page === "Do not disturb" ? Notifications.doNotDisturb : false
+    readonly property int countdownDuration: page === "Keep awake" ? IdleInhibit.duration
+        : page === "Do not disturb" ? Notifications.quietDuration : 0
+
+    function selectCountdown(minutes) {
+        if (page === "Keep awake") IdleInhibit.enableFor(minutes)
+        else if (page === "Do not disturb") Notifications.enableQuietFor(minutes)
     }
-    readonly property var countdown: page === "Keep awake" ? Panels.awakeTimer
-        : page === "Do not disturb" ? notifications.quietTimer : null
     property Item currentView: body
     property Item opener: null
-
-    function batterySuffix(device) {
-        return device.connected && device.batteryAvailable
-            ? " · " + Math.round(device.battery * 100) + "%" : ""
-    }
 
     function showPage(title, button) {
         // A bar shortcut can switch pages without going through back().
         if (page !== title) {
-            wifiConnection.reset()
-            details.managed = null
+            Network.resetPageState()
+            Bluetooth.closeManaged()
         }
         opener = button
         page = title
@@ -67,15 +51,15 @@ Rectangle {
             backButton.forceActiveFocus(Qt.OtherFocusReason)
             return
         }
-        if (countdown) {
-            durations.itemAt(Math.max(0, durations.model.indexOf(countdown.duration))).forceActiveFocus(Qt.TabFocusReason)
+        if (countdownOpen) {
+            durations.itemAt(Math.max(0, durations.model.indexOf(countdownDuration))).forceActiveFocus(Qt.TabFocusReason)
             return
         }
         if (title === "Night light") {
             temperature.forceActiveFocus(Qt.TabFocusReason)
             return
         }
-        devices.currentIndex = devices.routing ? Math.max(0, devices.model.indexOf(audioRouting.currentDevice)) : 0
+        devices.currentIndex = (title === "Audio output" || title === "Audio input") ? Audio.currentIndex : 0
         devices.forceActiveFocus()
     }
 
@@ -84,10 +68,10 @@ Rectangle {
             info.item.leave()
             return
         }
-        const hadPrompt = !!wifiConnection.prompt
-        wifiConnection.reset()
-        if (details.managed) {
-            details.managed = null
+        const hadPrompt = Network.prompting
+        Network.resetPrompt()
+        if (root.deviceDomain?.managing) {
+            root.deviceDomain.closeManaged()
             return
         }
         if (hadPrompt) return
@@ -171,27 +155,27 @@ Rectangle {
 
     component Level: RowLayout {
         id: level
-        property string symbol: AudioStatus.volumeIcon(percent, audioNode?.muted)
+        required property string symbol
         required property string label
-        property int percent: Math.round((audioNode?.volume ?? 0) * 100)
-        property var audioNode: null
+        property int percent: 0
+        property bool interactive: false
         property string devicePage: ""
         property string detail: ""
         signal setLevel(int value)
-        onSetLevel: value => { if (audioNode) audioNode.volume = value / 100 }
+        signal toggledMute()
         spacing: 16
         IconKey {
             symbol: level.symbol
             text: level.label
             devicePage: level.devicePage
             detail: level.detail
-            enabled: !!level.audioNode
+            enabled: level.interactive
             opacity: 1
-            onClicked: level.audioNode.muted = !level.audioNode.muted
+            onClicked: level.toggledMute()
         }
         LevelSlider {
             Accessible.name: level.label
-            from: level.audioNode ? 0 : 1
+            from: level.interactive ? 0 : 1
             value: level.percent
             onMoved: level.setLevel(Math.round(value))
         }
@@ -207,39 +191,38 @@ Rectangle {
             spacing: 8
             Layout.fillWidth: true
             Tile {
-                visible: !!root.wifi
+                visible: Network.wifiAvailable
                 devicePage: "Wi-Fi"
                 text: "Wi-Fi"
-                symbol: !onState ? "wifi-off" : root.wifi?.connected ? "wifi" : "wifi-disconnected"
-                onState: Networking.wifiEnabled
-                detail: !onState ? "Off" : root.wifi?.connected ? root.network?.name || "Connected" : "Not connected"
-                onClicked: Networking.wifiEnabled = !onState
+                symbol: Network.wifiSymbol
+                onState: Network.wifiEnabled
+                detail: Network.wifiDetail
+                onClicked: Network.toggleWifi()
             }
             Tile {
-                visible: !!bluetoothDevices.adapter
-                readonly property var device: bluetoothDevices.connectedDevice
+                visible: Bluetooth.available
                 devicePage: "Bluetooth"
                 text: "Bluetooth"
-                symbol: !onState ? "bluetooth-off" : device ? "bluetooth-connected" : "bluetooth"
-                onState: bluetoothDevices.adapter?.enabled ?? false
-                detail: !onState ? "Off" : device ? device.name + root.batterySuffix(device) : "On"
-                onClicked: bluetoothDevices.adapter.enabled = !onState
+                symbol: Bluetooth.symbol
+                onState: Bluetooth.enabled
+                detail: Bluetooth.detail
+                onClicked: Bluetooth.toggleEnabled()
             }
             Tile {
                 text: "Do not disturb"
                 devicePage: text
                 symbol: onState ? "moon-filled" : "moon"
-                onState: root.notifications.doNotDisturb
-                detail: root.notifications.quietTimer.status
-                onClicked: root.notifications.doNotDisturb = !onState
+                onState: Notifications.doNotDisturb
+                detail: Notifications.quietStatus
+                onClicked: Notifications.toggleDoNotDisturb()
             }
             Tile {
                 text: "Keep awake"
                 devicePage: text
                 symbol: onState ? "coffee-filled" : "coffee"
-                onState: Panels.keepAwake
-                detail: Panels.awakeTimer.status
-                onClicked: Panels.keepAwake = !onState
+                onState: IdleInhibit.active
+                detail: IdleInhibit.status
+                onClicked: IdleInhibit.toggle()
             }
             Tile {
                 text: "Night light"
@@ -257,33 +240,40 @@ Rectangle {
             }
         }
         ColumnLayout {
-            visible: !!root.audio || !!root.mic || BrightnessService.available
+            visible: Audio.hasOutput || Audio.hasMic || BrightnessService.available
             Layout.fillWidth: true
             spacing: 20
 
             RowLayout {
-                visible: !!root.audio || !!root.mic
+                visible: Audio.hasOutput || Audio.hasMic
                 Layout.fillWidth: true
                 spacing: 28
 
                 Level {
-                    visible: !!root.audio
+                    visible: Audio.hasOutput
                     Layout.fillWidth: true
                     Layout.preferredWidth: 1
                     label: "Volume"
                     devicePage: "Audio output"
-                    detail: AudioStatus.sink?.description || ""
-                    audioNode: root.audio ?? null
+                    detail: Audio.outputDescription
+                    symbol: Audio.outputSliderIcon
+                    percent: Audio.outputPercent
+                    interactive: Audio.hasOutput
+                    onSetLevel: value => Audio.setOutputPercent(value)
+                    onToggledMute: Audio.toggleOutputMute()
                 }
                 Level {
-                    visible: !!root.mic
+                    visible: Audio.hasMic
                     Layout.fillWidth: true
                     Layout.preferredWidth: 1
                     label: "Microphone gain"
                     devicePage: "Audio input"
-                    detail: AudioStatus.source?.description || ""
-                    symbol: root.mic?.muted ? "mic-off" : "mic"
-                    audioNode: root.mic ?? null
+                    detail: Audio.micDescription
+                    symbol: Audio.micIcon
+                    percent: Audio.micPercent
+                    interactive: Audio.hasMic
+                    onSetLevel: value => Audio.setMicPercent(value)
+                    onToggledMute: Audio.toggleMicMute()
                 }
             }
             Level {
@@ -296,7 +286,7 @@ Rectangle {
             }
         }
         ColumnLayout {
-            visible: !!root.player
+            visible: MediaPlayback.hasPlayer
             Layout.fillWidth: true
             Layout.leftMargin: 8
             spacing: 6
@@ -316,7 +306,7 @@ Rectangle {
 
                         LabelText {
                             id: title
-                            text: root.player?.trackTitle || root.player?.identity || ""
+                            text: MediaPlayback.title
                             onTextChanged: if (titleClip.scrolling) scroll.restart()
                             NumberAnimation on x {
                                 id: scroll
@@ -337,128 +327,82 @@ Rectangle {
                     }
                     LabelText {
                         Layout.fillWidth: true
-                        text: root.player?.trackArtist || ""
+                        text: MediaPlayback.artist
                         visible: !!text
                         font.pixelSize: Config.tinyFontSize
                         color: Colors.dim
                     }
                     TapHandler {
-                        enabled: root.player?.canRaise ?? false
+                        enabled: MediaPlayback.canRaise
                         onTapped: {
-                            root.player.raise()
+                            MediaPlayback.raise()
                             root.closeRequested()
                         }
                     }
                     WheelHandler {
-                        enabled: root.players.length > 1
+                        enabled: MediaPlayback.canCycle
                         onWheel: event => {
                             if (!event.angleDelta.y) return
-                            const count = root.players.length
-                            const delta = event.angleDelta.y > 0 ? -1 : 1
-                            root.chosenPlayer = root.players[(root.players.indexOf(root.player) + delta + count) % count]
+                            MediaPlayback.cycle(event.angleDelta.y)
                         }
                     }
                 }
                 IconKey {
                     symbol: "previous"; text: "Previous"
-                    enabled: root.player?.canGoPrevious ?? false
-                    onClicked: root.player.previous()
+                    enabled: MediaPlayback.canGoPrevious
+                    onClicked: MediaPlayback.previous()
                 }
                 IconKey {
-                    symbol: root.player?.isPlaying ? "pause" : "play"
-                    text: root.player?.isPlaying ? "Pause" : "Play"
-                    enabled: root.player?.canTogglePlaying ?? false
-                    onClicked: root.player.togglePlaying()
+                    symbol: MediaPlayback.isPlaying ? "pause" : "play"
+                    text: MediaPlayback.isPlaying ? "Pause" : "Play"
+                    enabled: MediaPlayback.canTogglePlaying
+                    onClicked: MediaPlayback.togglePlaying()
                 }
                 IconKey {
                     symbol: "next"; text: "Next"
-                    enabled: root.player?.canGoNext ?? false
-                    onClicked: root.player.next()
+                    enabled: MediaPlayback.canGoNext
+                    onClicked: MediaPlayback.next()
                 }
             }
             LevelSlider {
                 id: seek
                 Accessible.name: "Playback position"
-                // A player can temporarily drop its capabilities while seeking.
-                property var lastSeek: null
-                readonly property bool sameTrack: !!root.player && lastSeek?.player === root.player
-                    && lastSeek.track === root.player.uniqueId
-                visible: to > 0 && (sameTrack || enabled)
-                enabled: !!root.player?.canSeek && root.player.positionSupported
+                visible: MediaPlayback.seekVisible
+                enabled: MediaPlayback.seekEnabled
                 implicitHeight: 22
                 Layout.leftMargin: -4
-                to: root.player?.lengthSupported && root.player.length > 0 ? root.player.length
-                    : sameTrack ? lastSeek.duration : 0
-                value: root.player?.position ?? 0
-                ToolTip.text: timestamp(value) + " / " + timestamp(to)
+                to: MediaPlayback.seekDuration
+                value: MediaPlayback.seekPosition
+                ToolTip.text: MediaPlayback.formatTimestamp(value) + " / " + MediaPlayback.formatTimestamp(to)
 
-                function timestamp(seconds) {
-                    const minutes = Math.floor(seconds / 60)
-                    const hours = Math.floor(minutes / 60)
-                    return (hours ? hours + ":" + String(minutes % 60).padStart(2, "0") : minutes)
-                        + ":" + String(Math.floor(seconds % 60)).padStart(2, "0")
-                }
-
-                function seekToValue() {
-                    if (!visible || !enabled) return
-                    lastSeek = { player: root.player, track: root.player.uniqueId, duration: to }
-                    root.player.position = value
-                }
-
-                property var dragPlayer: null
-                property double dragTrack: 0
                 onPressedChanged: {
-                    if (pressed) {
-                        dragPlayer = root.player
-                        dragTrack = root.player?.uniqueId ?? 0
-                    } else if (root.player && dragPlayer === root.player && dragTrack === root.player.uniqueId) {
-                        seekToValue()
-                    } else {
-                        root.player?.positionChanged()
-                    }
+                    if (pressed) MediaPlayback.beginSeekDrag()
+                    else MediaPlayback.endSeekDrag(value)
                 }
-                onMoved: if (!pressed) seekToValue()
-
-                Timer {
-                    running: seek.visible && !seek.pressed && !!root.player?.isPlaying
-                    interval: 500
-                    repeat: true
-                    onTriggered: root.player.positionChanged()
-                }
+                onMoved: if (!pressed) MediaPlayback.seekTo(value)
             }
         }
     }
 
     ColumnLayout {
         id: details
-        property QtObject managed: null
-        readonly property WifiNetwork saved: devices.wireless ? managed : null
-        readonly property BluetoothDevice pairedDevice: devices.bluetooth ? managed : null
-        property bool confirmForget: false
+        readonly property bool managingDevice: !!(root.deviceDomain?.managing)
 
-        onManagedChanged: {
-            confirmForget = false
-            if (managed && devices.bluetooth) {
+        onManagingDeviceChanged: {
+            if (managingDevice && root.deviceDomain?.hasSecondaryAction) {
                 trust.forceActiveFocus(Qt.TabFocusReason)
-            } else if (managed) {
+            } else if (managingDevice) {
                 forget.forceActiveFocus(Qt.TabFocusReason)
-            } else {
+            } else if (details.visible) {
                 devices.forceActiveFocus()
             }
         }
 
         Connections {
-            target: details.saved
-            function onKnownChanged() {
-                if (!details.saved?.known) details.managed = null
-            }
-        }
-
-        WifiConnection {
-            id: wifiConnection
-            onPromptChanged: {
+            target: Network
+            function onPromptChanged() {
                 password.clear()
-                if (prompt) password.forceActiveFocus()
+                if (Network.prompting) password.forceActiveFocus()
                 else if (details.visible) devices.forceActiveFocus()
             }
         }
@@ -482,7 +426,9 @@ Rectangle {
             LabelText {
                 Layout.fillWidth: true
                 text: root.page === "System" ? info.item?.heading || root.page
-                    : details.managed?.name || wifiConnection.prompt?.name || root.page
+                    : details.managingDevice ? root.deviceDomain.managedTitle
+                    : Network.prompting ? Network.promptTitle
+                    : root.page
                 font.weight: Font.Medium
             }
             LabelText {
@@ -493,78 +439,58 @@ Rectangle {
             }
             AbstractButton {
                 id: scanButton
-                visible: devices.bluetooth && !!bluetoothDevices.adapter?.enabled && !details.managed
-                text: bluetoothDevices.scanning ? "Stop scan" : "Scan"
+                visible: root.page === "Bluetooth" && Bluetooth.canScan
+                text: Bluetooth.scanLabel
                 contentItem: LabelText {
                     text: scanButton.text
                     color: scanButton.hovered || scanButton.visualFocus ? Colors.fg : Colors.accent
                 }
                 onClicked: {
-                    bluetoothDevices.toggleScan()
+                    Bluetooth.toggleScan()
                     devices.forceActiveFocus()
                 }
             }
         }
 
-        Loader {
-            active: !!details.saved?.connected
-            visible: active
+        LabelText {
+            visible: details.managingDevice && !!(root.deviceDomain?.managedDetailLine)
             Layout.fillWidth: true
-            sourceComponent: LabelText {
-                text: "IPv4  " + (address.text.trim().split("/")[0] || "—")
-                color: Colors.dim
-                Process {
-                    command: ["nmcli", "-g", "IP4.ADDRESS", "device", "show", root.wifi?.name || ""]
-                    running: true
-                    stdout: StdioCollector { id: address }
-                }
-            }
+            text: root.deviceDomain?.managedDetailLine ?? ""
+            color: Colors.dim
         }
 
         RowLayout {
-            visible: !!details.managed
+            visible: details.managingDevice
             Layout.fillWidth: true
             spacing: 24
             LabelText {
                 Layout.fillWidth: true
-                text: details.saved
-                    ? WifiSecurityType.toString(details.saved.security) + " · " + Math.round(details.saved.signalStrength * 100) + "%"
-                    : details.pairedDevice?.address || ""
+                text: root.deviceDomain?.managedSubtitle ?? ""
                 color: Colors.dim
             }
             AbstractButton {
                 id: trust
-                visible: !!details.pairedDevice
-                text: details.pairedDevice?.trusted ? "Untrust" : "Trust"
+                visible: !!(root.deviceDomain?.hasSecondaryAction)
+                text: root.deviceDomain?.secondaryActionLabel ?? ""
                 contentItem: LabelText {
                     text: trust.text
                     color: trust.hovered || trust.visualFocus ? Colors.fg : Colors.accent
                 }
-                onClicked: {
-                    details.confirmForget = false
-                    bluetoothDevices.toggleTrust()
-                }
+                onClicked: root.deviceDomain?.triggerSecondaryAction()
             }
             AbstractButton {
                 id: forget
-                enabled: !details.saved?.stateChanging
-                text: details.confirmForget ? "Confirm forget" : "Forget"
+                enabled: !!(root.deviceDomain?.canForget)
+                text: root.deviceDomain?.confirmForget ? "Confirm forget" : "Forget"
                 contentItem: LabelText {
                     text: forget.text
-                    color: forget.hovered || forget.visualFocus || details.confirmForget ? Colors.urgent : Colors.dim
+                    color: forget.hovered || forget.visualFocus || root.deviceDomain?.confirmForget ? Colors.urgent : Colors.dim
                 }
-                onClicked: {
-                    if (!details.confirmForget) {
-                        details.confirmForget = true
-                        return
-                    }
-                    details.managed.forget()
-                    details.managed = null
-                }
+                onClicked: root.deviceDomain?.requestForget()
             }
         }
         RowLayout {
-            visible: !!wifiConnection.prompt
+            visible: Network.prompting
             Layout.fillWidth: true
             spacing: 16
             TextField {
@@ -585,25 +511,26 @@ Rectangle {
             AbstractButton {
                 id: join
                 text: "Connect"
-                enabled: !!wifiConnection.prompt && password.length > 0 && !wifiConnection.prompt.stateChanging
+                enabled: Network.prompting && password.length > 0 && !Network.promptBusy
                 contentItem: LabelText {
                     text: join.text
                     color: !join.enabled ? Colors.dim : join.hovered || join.visualFocus ? Colors.fg : Colors.accent
                 }
-                onClicked: wifiConnection.submitPassword(password.text)
+                onClicked: Network.submitPassword(password.text)
             }
         }
 
         LabelText {
-            visible: !!wifiConnection.error
+            visible: !!(root.deviceDomain?.error)
             Layout.fillWidth: true
-            text: wifiConnection.error
+            text: root.deviceDomain?.error ?? ""
+            wrapMode: Text.WordWrap
             font.pixelSize: Config.tinyFontSize
             color: Colors.urgent
         }
 
         ColumnLayout {
-            visible: !!root.countdown
+            visible: root.countdownOpen
             spacing: 6
             Repeater {
                 id: durations
@@ -612,7 +539,7 @@ Rectangle {
                     id: durationOption
                     required property int modelData
                     required property int index
-                    readonly property bool selected: !!root.countdown?.active && root.countdown.duration === modelData
+                    readonly property bool selected: root.countdownActive && root.countdownDuration === modelData
                     Layout.fillWidth: true
                     implicitHeight: 34
                     text: ["15 minutes", "30 minutes", "1 hour", "2 hours", "Until turned off"][index]
@@ -629,7 +556,7 @@ Rectangle {
                     Keys.onDownPressed: durations.itemAt(Math.min(durations.count - 1, index + 1)).forceActiveFocus(Qt.TabFocusReason)
                     Keys.onReturnPressed: click()
                     onClicked: {
-                        root.countdown.enableFor(modelData)
+                        root.selectCountdown(modelData)
                         root.back()
                     }
                 }
@@ -695,7 +622,6 @@ Rectangle {
         Component {
             id: systemPage
             SystemDetails {
-                monitor: systemMonitor
                 onOpened: backButton.forceActiveFocus(Qt.OtherFocusReason)
             }
         }
@@ -706,65 +632,38 @@ Rectangle {
 
         ListView {
             id: devices
-            visible: (routing || bluetooth || wireless) && !wifiConnection.prompt && !details.managed
-            Binding {
-                target: root.wifi ?? null
-                property: "scannerEnabled"
-                value: true
-                when: devices.wireless && !!root.wifi && Networking.wifiEnabled
-            }
-
-            readonly property bool bluetooth: bluetoothDevices.pageOpen
-            readonly property bool wireless: root.page === "Wi-Fi"
-            readonly property bool routing: audioRouting.output || audioRouting.input
-            readonly property string emptyText: bluetooth
-                ? (!bluetoothDevices.adapter?.enabled ? "Bluetooth is off" : bluetoothDevices.scanning ? "Searching…"
-                    : bluetoothDevices.showNearby ? "No devices found" : "No paired devices")
-                : wireless ? (Networking.wifiEnabled ? "No networks in range" : "Wi-Fi is off")
-                : "No audio devices"
-
-            model: {
-                if (routing) return audioRouting.devices
-                if (bluetooth) return bluetoothDevices.devices
-                if (wireless && Networking.wifiEnabled && root.wifi) return root.wifi.networks.values
-                return []
-            }
+            visible: !!root.deviceDomain && !Network.prompting && !details.managingDevice
+            model: root.deviceDomain ? root.deviceDomain.items : []
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(audioRouting.output ? 3 : 5, Math.max(count, 1)) * 50
+            Layout.preferredHeight: Math.min(root.page === "Audio output" ? 3 : 5, Math.max(count, 1)) * 50
             clip: true
             keyNavigationWraps: true
             Keys.onReturnPressed: event => { if (!event.isAutoRepeat) currentItem?.choose() }
             Keys.onEnterPressed: event => { if (!event.isAutoRepeat) currentItem?.choose() }
             Keys.onLeftPressed: root.back()
-            Keys.onRightPressed: if (currentItem?.manageable) details.managed = currentItem.modelData
+            Keys.onRightPressed: if (currentItem?.manageable) root.deviceDomain?.manage(currentItem.modelData)
             Keys.onBackPressed: root.back()
 
             LabelText {
                 visible: devices.count === 0
                 anchors.centerIn: parent
                 color: Colors.dim
-                text: devices.emptyText
+                text: root.deviceDomain?.emptyText ?? ""
             }
 
             delegate: ItemDelegate {
                 id: option
                 required property var modelData
                 required property int index
-                readonly property bool selected: devices.routing
-                    ? modelData === audioRouting.currentDevice
-                    : modelData.connected
-                readonly property bool openNetwork: devices.wireless &&
-                    (modelData.security === WifiSecurityType.Open || modelData.security === WifiSecurityType.Owe)
-                readonly property bool supported: !devices.wireless || selected || modelData.known
-                    || openNetwork || wifiConnection.personal(modelData)
-                readonly property bool available: devices.wireless ? supported && !modelData.stateChanging
-                    : !devices.bluetooth || bluetoothDevices.available(modelData)
-                readonly property bool manageable: available && (devices.wireless ? modelData.known : devices.bluetooth && modelData.paired)
-                enabled: available
+                readonly property var row: root.deviceDomain
+                    ? root.deviceDomain.describeItem(modelData)
+                    : ({ title: "", status: "", badge: "", selected: false, available: false, manageable: false, manageLabel: "" })
+                readonly property bool manageable: row.manageable
+                enabled: row.available
                 width: devices.width
                 height: 50
                 padding: 10
-                text: (devices.routing ? modelData.description || modelData.nickname : "") || modelData.name || (devices.bluetooth ? modelData.address : "")
+                text: row.title
                 background: Rectangle {
                     color: option.hovered || (devices.activeFocus && option.ListView.isCurrentItem)
                         ? Config.surface : "transparent"
@@ -773,29 +672,20 @@ Rectangle {
                     LabelText {
                         Layout.fillWidth: true
                         text: option.text
-                        color: option.selected ? Colors.accent : Colors.fg
+                        color: option.row.selected ? Colors.accent : Colors.fg
                     }
                     LabelText {
                         font.pixelSize: Config.tinyFontSize
                         color: Colors.dim
-                        text: devices.routing ? (option.selected ? "Default" : "")
-                            : !option.supported ? "Setup required"
-                            : devices.wireless && option.modelData.stateChanging ? "Connecting…"
-                            : devices.bluetooth && option.modelData.blocked ? "Blocked"
-                            : devices.bluetooth && option.modelData.pairing ? "Cancel pairing"
-                            : !option.available ? "Updating…"
-                            : devices.bluetooth && !option.modelData.paired ? "Pair"
-                            : devices.bluetooth ? (option.selected ? "Connected" + root.batterySuffix(option.modelData) : "Paired")
-                            : option.selected ? "Connected" : option.modelData.known ? "Saved"
-                            : option.openNetwork ? "Open" : "Secured"
+                        text: option.row.status
                     }
                     LabelText {
-                        visible: devices.wireless
+                        visible: option.row.badge !== ""
                         Layout.preferredWidth: 44
                         horizontalAlignment: Text.AlignRight
                         font.pixelSize: Config.tinyFontSize
                         color: Colors.dim
-                        text: devices.wireless ? Math.round(option.modelData.signalStrength * 100) + "%" : ""
+                        text: option.row.badge
                     }
                     IconKey {
                         visible: option.manageable
@@ -803,20 +693,16 @@ Rectangle {
                         rotation: 180
                         iconSize: 18
                         tint: Colors.dim
-                        text: devices.wireless ? "Manage network" : "Manage device"
-                        onClicked: details.managed = option.modelData
+                        text: option.row.manageLabel
+                        onClicked: root.deviceDomain?.manage(option.modelData)
                     }
                 }
                 function choose() {
-                    if (!available) return
-                    if (devices.routing) {
-                        audioRouting.selectDevice(modelData)
+                    if (!root.deviceDomain || !row.available) return
+                    root.deviceDomain.activate(modelData)
+                    if (root.deviceDomain === Audio) {
                         devices.currentIndex = option.index
                         devices.forceActiveFocus()
-                    } else if (devices.bluetooth) {
-                        bluetoothDevices.selectDevice(modelData)
-                    } else if (devices.wireless) {
-                        wifiConnection.selectNetwork(modelData)
                     }
                 }
                 onClicked: choose()
@@ -824,29 +710,24 @@ Rectangle {
         }
 
         RowLayout {
-            visible: root.page === "Audio input" && !!root.mic
+            visible: root.page === "Audio input" && Audio.hasMic
             spacing: 16
-            PwNodePeakMonitor {
-                id: inputPeak
-                enabled: root.page === "Audio input" && !!root.mic && !root.mic.muted
-                node: enabled ? AudioStatus.source : null
-            }
-            LabelText { text: root.mic?.muted ? "Muted" : "Input level"; color: Colors.dim }
+            LabelText { text: Audio.micMuted ? "Muted" : "Input level"; color: Colors.dim }
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 3
                 color: Config.glassBorder
                 Rectangle {
                     height: parent.height
-                    width: inputPeak.enabled ? parent.width * Math.min(1, Math.sqrt(inputPeak.peak)) : 0
+                    width: parent.width * Audio.inputLevel
                     color: Colors.accent
                 }
             }
         }
 
         RowLayout {
-            visible: audioRouting.stereo
-            enabled: audioRouting.peak > 0
+            visible: Audio.stereo
+            enabled: Audio.canAdjustBalance
             opacity: enabled ? 1 : 0.5
             spacing: 16
 
@@ -854,8 +735,8 @@ Rectangle {
             LevelSlider {
                 Accessible.name: "Stereo balance"
                 from: -100
-                value: audioRouting.balance
-                onMoved: audioRouting.setBalance(Math.round(value))
+                value: Audio.balance
+                onMoved: Audio.setBalance(Math.round(value))
             }
             AbstractButton {
                 id: center
@@ -864,23 +745,23 @@ Rectangle {
                     text: center.text
                     color: center.hovered || center.visualFocus ? Colors.accent : Colors.dim
                 }
-                onClicked: audioRouting.setBalance(0)
+                onClicked: Audio.setBalance(0)
             }
         }
 
         LabelText {
-            visible: audioRouting.output
+            visible: root.page === "Audio output"
             text: "Mixer"
             font.weight: Font.Medium
         }
 
         ListView {
             id: mixer
-            visible: audioRouting.output
+            visible: root.page === "Audio output"
             Layout.fillWidth: true
             Layout.preferredHeight: Math.min(3, Math.max(count, 1)) * 68
             clip: true
-            model: audioRouting.streams
+            model: Audio.streams
             LabelText {
                 visible: !mixer.count
                 anchors.centerIn: parent
@@ -890,17 +771,22 @@ Rectangle {
             delegate: ColumnLayout {
                 id: stream
                 required property var modelData
+                readonly property var streamInfo: Audio.describeStream(modelData)
                 width: mixer.width
                 height: 68
                 spacing: 0
                 LabelText {
                     id: app
                     Layout.fillWidth: true
-                    text: stream.modelData.properties["application.name"] || stream.modelData.description || stream.modelData.name
+                    text: stream.streamInfo.title
                 }
                 Level {
                     label: app.text
-                    audioNode: stream.modelData.audio
+                    symbol: stream.streamInfo.icon
+                    percent: stream.streamInfo.percent
+                    interactive: true
+                    onSetLevel: value => Audio.setStreamPercent(stream.modelData, value)
+                    onToggledMute: Audio.toggleStreamMute(stream.modelData)
                 }
             }
         }

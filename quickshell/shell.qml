@@ -4,12 +4,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
-import Quickshell.Bluetooth
-import Quickshell.Networking
-import Quickshell.Services.Pipewire
 import Quickshell.Services.SystemTray
-import Quickshell.Services.UPower
-import Quickshell.Services.Notifications
 import Quickshell.Wayland
 import Quickshell.Widgets
 import "components"
@@ -19,12 +14,11 @@ import "."
 ShellRoot {
     Component.onCompleted: NightLight.applySchedule()
     Osd {}
-    NotificationService { id: notificationService }
-    NotificationPopup { notifications: notificationService }
+    NotificationPopup {}
 
-    CalendarPanel { notifs: notificationService }
+    CalendarPanel {}
     PowerMenu {}
-    QuickSettings { notifs: notificationService }
+    QuickSettings {}
     Launcher {}
     WallpaperPicker {}
 

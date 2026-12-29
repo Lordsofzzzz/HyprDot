@@ -3,7 +3,7 @@ import "../services"
 import "../"
 
 BarIcon {
-    visible: !!AudioStatus.source?.ready && !!AudioStatus.mic?.muted
+    visible: Audio.micIndicatorVisible
     symbol: "mic-off"
     color: Colors.urgent
 }
