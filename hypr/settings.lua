@@ -3,18 +3,18 @@ hl.config({
     general = {
         gaps_in          = 3,
         gaps_out         = 10,
-        border_size      = 2,
+        border_size      = 1,
         resize_on_border = true,
         allow_tearing    = false,
         layout           = "dwindle",
     },
     decoration = {
-        rounding         = 0,
+        rounding         = 6,
         rounding_power   = 2,
         active_opacity   = 1.0,
         inactive_opacity = 1.0,
         shadow = {
-            enabled      = true,
+            enabled      = false,
             range        = 4,
             render_power = 3,
             color        = "rgba(1a1a1aee)",

@@ -78,16 +78,19 @@ Scope {
                                 onClicked: Notifications.dismiss(notifCard.modelData.notifId)
                             }
 
-                            Column {
+                            ColumnLayout {
                                 id: content
                                 x: 18
                                 y: 16
                                 width: parent.width - 2 * x
                                 spacing: 6
 
+                                readonly property bool hasCopy: !!(notifCard.modelData.summary || notifCard.modelData.body)
+                                readonly property bool hasImage: !!notifCard.modelData.image
+
                                 RowLayout {
                                     id: header
-                                    width: parent.width
+                                    Layout.fillWidth: true
                                     spacing: 8
 
                                     NotifIcon {
@@ -124,21 +127,22 @@ Scope {
                                 }
 
                                 RowLayout {
-                                    width: parent.width
+                                    Layout.fillWidth: true
                                     spacing: 14
-                                    visible: copy.visible || thumbnail.visible
+                                    visible: content.hasCopy || content.hasImage
 
-                                    Column {
+                                    ColumnLayout {
                                         id: copy
                                         Layout.fillWidth: true
+                                        Layout.minimumWidth: 0
                                         spacing: 4
-                                        visible: !!(summary.text || body.text)
+                                        visible: content.hasCopy
 
                                         Text {
                                             id: summary
-                                            width: parent.width
-                                            visible: !!text
-                                            text: notifCard.modelData.summary
+                                            Layout.fillWidth: true
+                                            visible: text !== ""
+                                            text: notifCard.modelData.summary || ""
                                             textFormat: Text.PlainText
                                             color: Colors.fg
                                             font.family: "Inter"
@@ -151,11 +155,11 @@ Scope {
 
                                         Text {
                                             id: body
-                                            width: parent.width
-                                            visible: !!text
-                                            text: notifCard.modelData.body
+                                            Layout.fillWidth: true
+                                            visible: text !== ""
+                                            text: notifCard.modelData.body || ""
                                             textFormat: Text.PlainText
-                                            color: Colors.fg
+                                            color: Colors.dim
                                             font.family: "Inter"
                                             font.pixelSize: Config.tinyFontSize
                                             wrapMode: Text.Wrap
@@ -166,18 +170,18 @@ Scope {
 
                                     Image {
                                         id: thumbnail
-                                        visible: !!notifCard.modelData.image
+                                        visible: content.hasImage
                                         Layout.preferredWidth: 44
                                         Layout.preferredHeight: 44
                                         Layout.alignment: Qt.AlignTop
-                                        source: notifCard.modelData.image
+                                        source: notifCard.modelData.image || ""
                                         sourceSize: Qt.size(44, 44)
                                         fillMode: Image.PreserveAspectCrop
                                     }
                                 }
 
                                 Flow {
-                                    width: parent.width
+                                    Layout.fillWidth: true
                                     visible: actions.count > 0
                                     spacing: 4
 
