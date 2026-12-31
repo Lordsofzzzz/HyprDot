@@ -13,6 +13,7 @@ PanelWindow {
     property string shortcutDescription: ""
     property bool fullScreen: true
     property bool standalone: false
+    signal dismissed()
 
     visible: false
     exclusiveZone: -1
@@ -32,6 +33,7 @@ PanelWindow {
     function dismiss() {
         if (root.standalone) root.visible = false
         else OverlayController.close(root.overlayId)
+        root.dismissed()
     }
 
     HyprlandFocusGrab {

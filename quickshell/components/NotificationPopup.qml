@@ -17,8 +17,7 @@ Scope {
             required property var modelData
             screen: modelData
 
-            // Toasts sit centered under the clock, like the calendar panel.
-            // While that panel is open they hide: new items show in its list.
+            // Toasts sit centered under the clock; hidden while Quick Settings is open.
             visible: Notifications.active.length > 0 && !OverlayController.suppressToasts
             focusable: false
             color: "transparent"
@@ -65,9 +64,8 @@ Scope {
 
                             width: notifColumn.width
                             height: content.implicitHeight + 32
-                            radius: Config.squareRadius
+                            radius: 14
                             color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.denseGlassOpacity)
-                            border.color: Config.glassBorder
 
                             HoverHandler {
                                 onHoveredChanged: if (notifCard.modelData) Notifications.setHovered(notifCard.modelData.notifId, hovered)
@@ -112,6 +110,7 @@ Scope {
                                         source: "../icons/close.svg"
                                         sourceSize: Qt.size(14, 14)
                                         color: closeArea.containsMouse ? Colors.fg : Colors.dim
+                                        Behavior on color { ColorAnimation { duration: 100 } }
 
                                         MouseArea {
                                             id: closeArea
@@ -198,6 +197,7 @@ Scope {
                                             height: 26
                                             verticalAlignment: Text.AlignVCenter
                                             elide: Text.ElideRight
+                                            Behavior on color { ColorAnimation { duration: 100 } }
 
                                             MouseArea {
                                                 id: actionArea

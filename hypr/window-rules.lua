@@ -30,10 +30,8 @@ local frosted_layers = {
     { name = "launcher-blur",         namespace = "launcher" },
     { name = "wallpaper-picker-blur", namespace = "wallpaper-picker" },
     { name = "powermenu-blur",        namespace = "powermenu" },
-    { name = "calendar-panel-blur",   namespace = "calendar-panel" },
     { name = "notifications-blur",    namespace = "quickshell-notifications" },
     { name = "osd-blur",              namespace = "quickshell-osd" },
-    { name = "quick-settings-blur",   namespace = "quick-settings" },
 }
 
 for _, layer in ipairs(frosted_layers) do

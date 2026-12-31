@@ -71,16 +71,14 @@ Scope {
 
             Rectangle {
                 anchors.fill: parent
-                radius: Config.squareRadius
-                color:  Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.denseGlassOpacity)
-                border.width: 1
-                border.color: Config.glassBorder
+                radius: 14
+                color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.denseGlassOpacity)
 
                 RowLayout {
                     anchors {
-                        fill:        parent
-                        leftMargin:  14
-                        rightMargin: 14
+                        fill: parent
+                        leftMargin: 16
+                        rightMargin: 16
                     }
                     spacing: 12
 
@@ -92,12 +90,12 @@ Scope {
 
                     Rectangle {
                         Layout.fillWidth: true
-                        height: 4
-                        radius: Config.squareRadius
-                        color: Qt.rgba(Colors.fg.r, Colors.fg.g, Colors.fg.b, 0.12)
+                        height: 2
+                        radius: 1
+                        color: Config.glassBorder
 
                         Rectangle {
-                            width:  parent.width * Math.min(Math.max(root.osdProgress, 0), 1)
+                            width: parent.width * Math.min(Math.max(root.osdProgress, 0), 1)
                             height: parent.height
                             radius: parent.radius
                             color: Colors.accent
@@ -112,12 +110,13 @@ Scope {
                     }
 
                     Text {
-                        text:              root.osdLabel
-                        font.pixelSize:    Config.smallFontSize
-                        color:             Colors.dim
+                        text: root.osdLabel
+                        font.family: "Inter"
+                        font.pixelSize: Config.smallFontSize
+                        color: Colors.dim
                         Layout.minimumWidth: 48
                         horizontalAlignment: Text.AlignRight
-                        verticalAlignment:   Text.AlignVCenter
+                        verticalAlignment: Text.AlignVCenter
                     }
                 }
             }

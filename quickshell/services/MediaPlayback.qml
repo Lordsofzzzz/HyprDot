@@ -85,6 +85,10 @@ Singleton {
         return Logic.formatTimestamp(seconds)
     }
 
+    function seekStep(coarse, repeatCount) {
+        return Logic.seekStepSeconds(seekDuration, !!coarse, repeatCount || 0)
+    }
+
     Timer {
         running: root.active && root.seekVisible && !root.dragging && root.isPlaying
         interval: 500

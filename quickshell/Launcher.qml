@@ -41,12 +41,12 @@ OverlayWindow {
         const q = text.trim().toLowerCase()
         const apps = DesktopEntries.applications.values.filter(a => !a.noDisplay)
         if (q === "")
-            return apps.sort((a, b) => a.name.localeCompare(b.name))
+            return apps.sort((a, b) => (a.name || "").localeCompare(b.name || ""))
         return apps
-            .map(a => ({ app: a, s: Math.max(score(a.name, q), score(a.genericName || "", q) - 10) }))
+            .map(a => ({ app: a, s: Math.max(score(a.name || "", q), score(a.genericName || "", q) - 10) }))
             .filter(x => x.s >= 0)
-            .sort((x, y) => (y.s - x.s) || (x.app.name.length - y.app.name.length)
-                              || x.app.name.localeCompare(y.app.name))
+            .sort((x, y) => (y.s - x.s) || ((x.app.name || "").length - (y.app.name || "").length)
+                              || (x.app.name || "").localeCompare(y.app.name || ""))
             .map(x => x.app)
     }
 
@@ -90,10 +90,8 @@ OverlayWindow {
             anchors.centerIn: parent
             width: Math.min(480, parent.width - 24)
             height: col.implicitHeight + 48
-            radius: Config.squareRadius
+            radius: Config.panelRadius
             color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.denseGlassOpacity)
-            border.width: 1
-            border.color: Config.glassBorder
 
             MouseArea { anchors.fill: parent }   // swallow clicks
 
@@ -223,6 +221,7 @@ OverlayWindow {
                         MouseArea {
                             anchors.fill: parent
                             hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
                             onPositionChanged: root.currentIndex = row.index
                             onClicked: root.launch(row.modelData)
                         }

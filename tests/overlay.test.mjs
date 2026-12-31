@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import {
     initialState,
     resolveTargetScreen,
+    openOverlay,
     toggleOverlay,
     closeOverlay,
     shouldSuppressOsd,
@@ -23,54 +24,54 @@ test("resolveTargetScreen prefers explicit screen, falls back to focused monitor
     assert.equal(resolveTargetScreen(null, null, proxy, monitorFor), null)
 })
 
-test("toggleOverlay handles open, same-monitor close, null-screen close, move, and mutual exclusion", () => {
+test("openOverlay and toggleOverlay handle open, close, monitor move, and mutual exclusion", () => {
     const s1 = { id: "s1" }
     const s2 = { id: "s2" }
 
     // Open closed overlay
-    const opened = toggleOverlay(initialState(), "quick-settings", s1, "Battery")
-    assert.deepEqual(opened, { activeId: "quick-settings", activeScreen: s1, activePage: "Battery" })
+    const opened = openOverlay(initialState(), "quick-settings", s1)
+    assert.deepEqual(opened, { activeId: "quick-settings", activeScreen: s1 })
 
-    // Same overlay on same monitor closes
-    assert.deepEqual(toggleOverlay(opened, "quick-settings", s1, ""), initialState())
+    // Re-opening same overlay keeps it open and preserves screen if target is null
+    assert.deepEqual(openOverlay(opened, "quick-settings", null), { activeId: "quick-settings", activeScreen: s1 })
 
-    // Same overlay with null target screen closes
-    assert.deepEqual(toggleOverlay(opened, "quick-settings", null, ""), initialState())
+    // Opening on another monitor moves cleanly
+    assert.deepEqual(openOverlay(opened, "quick-settings", s2), { activeId: "quick-settings", activeScreen: s2 })
 
-    // Same overlay on a different monitor moves and updates page
-    const moved = toggleOverlay(opened, "quick-settings", s2, "Wi-Fi")
-    assert.deepEqual(moved, { activeId: "quick-settings", activeScreen: s2, activePage: "Wi-Fi" })
+    // Toggle closes when already open on same screen or null target
+    assert.deepEqual(toggleOverlay(opened, "quick-settings", s1), initialState())
+    assert.deepEqual(toggleOverlay(opened, "quick-settings", null), initialState())
 
-    // Opening another overlay closes the previous one (mutual exclusion)
-    for (const id of ["calendar", "launcher", "powermenu", "wallpaper"]) {
-        const next = toggleOverlay(moved, id, s2, "")
-        assert.deepEqual(next, { activeId: id, activeScreen: s2, activePage: "" })
+    // Toggle on another monitor moves instead of closing
+    const moved = toggleOverlay(opened, "quick-settings", s2)
+    assert.deepEqual(moved, { activeId: "quick-settings", activeScreen: s2 })
+
+    // Mutual exclusion across all four overlays
+    for (const id of ["launcher", "powermenu", "wallpaper"]) {
+        const next = toggleOverlay(moved, id, s2)
+        assert.deepEqual(next, { activeId: id, activeScreen: s2 })
     }
 
     // Empty id resets state
-    assert.deepEqual(toggleOverlay(moved, "", s1, ""), initialState())
+    assert.deepEqual(toggleOverlay(moved, "", s1), initialState())
+    assert.deepEqual(openOverlay(moved, "", s1), initialState())
 })
 
 test("closeOverlay guards against stale focus-grab close races", () => {
     const s1 = { id: "s1" }
-    const openLauncher = toggleOverlay(initialState(), "launcher", s1, "")
+    const openLauncher = toggleOverlay(initialState(), "launcher", s1)
 
-    // Stale focus-grab clear from previous overlay "calendar" must NOT close "launcher"
-    assert.equal(closeOverlay(openLauncher, "calendar"), openLauncher)
-
-    // Matching close clears state
+    assert.equal(closeOverlay(openLauncher, "quick-settings"), openLauncher)
     assert.deepEqual(closeOverlay(openLauncher, "launcher"), initialState())
-
-    // Wildcard close clears state
     assert.deepEqual(closeOverlay(openLauncher, ""), initialState())
 })
 
-test("suppression predicates target only quick-settings and calendar", () => {
+test("suppression predicates target the unified quick-settings overlay", () => {
     assert.equal(shouldSuppressOsd({ activeId: "quick-settings" }), true)
-    assert.equal(shouldSuppressOsd({ activeId: "calendar" }), false)
+    assert.equal(shouldSuppressOsd({ activeId: "launcher" }), false)
     assert.equal(shouldSuppressOsd(initialState()), false)
 
-    assert.equal(shouldSuppressToasts({ activeId: "calendar" }), true)
+    assert.equal(shouldSuppressToasts({ activeId: "quick-settings" }), true)
     assert.equal(shouldSuppressToasts({ activeId: "launcher" }), false)
     assert.equal(shouldSuppressToasts(initialState()), false)
 })

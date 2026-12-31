@@ -48,8 +48,6 @@ Singleton {
         : []
     readonly property int currentIndex: Math.max(0, items.indexOf(outputPageOpen ? _sink : _source))
     readonly property string emptyText: "No audio devices"
-    readonly property bool managing: false
-    readonly property string error: ""
 
     readonly property var streams: outputPageOpen
         ? Logic.toArray(QsPipewire.Pipewire.nodes.values).filter(n => n.audio && n.isStream && n.isSink)

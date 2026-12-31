@@ -4,6 +4,7 @@ import {
     selectPlayer,
     cyclePlayer,
     formatTimestamp,
+    seekStepSeconds,
     computeSeekState,
     commitSeek,
     finishDrag,
@@ -38,6 +39,20 @@ test("formatTimestamp formats mm:ss, h:mm:ss, and guards invalid values", () => 
     assert.equal(formatTimestamp(3661), "1:01:01")
     assert.equal(formatTimestamp(-10), "0:00")
     assert.equal(formatTimestamp(Number.NaN), "0:00")
+})
+
+test("seekStepSeconds scales with duration, Shift coarse mode, and hold repeats", () => {
+    assert.equal(seekStepSeconds(180), 5)
+    assert.equal(seekStepSeconds(180, true), 15)
+    assert.equal(seekStepSeconds(1200), 10)
+    assert.equal(seekStepSeconds(1200, true), 30)
+    assert.equal(seekStepSeconds(3600), 15)
+    assert.equal(seekStepSeconds(3600, true), 60)
+    assert.equal(seekStepSeconds(9000), 30)
+    assert.equal(seekStepSeconds(9000, true), 120)
+    assert.equal(seekStepSeconds(9000, false, 8), 60)
+    assert.equal(seekStepSeconds(9000, false, 18), 120)
+    assert.equal(seekStepSeconds(0), 5)
 })
 
 test("computeSeekState and commitSeek recover from temporary capability drops on the same track", () => {

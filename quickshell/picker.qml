@@ -7,5 +7,6 @@ ShellRoot {
         standalone: true
         Component.onCompleted: visible = true
         onApplied: Qt.quit()
+        onDismissed: Qt.quit()
     }
 }

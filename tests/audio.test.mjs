@@ -73,11 +73,7 @@ test("describeAudioDevice and describeAudioStream follow fallback chains", () =>
     assert.deepEqual(describeAudioDevice({ description: "Speakers", nickname: "SPK", name: "alsa" }, true), {
         title: "Speakers",
         status: "Default",
-        badge: "",
         selected: true,
-        available: true,
-        manageable: false,
-        manageLabel: "",
     })
     assert.equal(describeAudioDevice({ nickname: "SPK", name: "alsa" }, false).title, "SPK")
     assert.equal(describeAudioDevice({ name: "alsa" }, false).title, "alsa")

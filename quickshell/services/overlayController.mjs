@@ -6,7 +6,7 @@ export function toArray(list) {
 }
 
 export function initialState() {
-    return { activeId: "", activeScreen: null, activePage: "" }
+    return { activeId: "", activeScreen: null }
 }
 
 export function resolveTargetScreen(explicitScreen, focusedMonitor, screens, monitorFor) {
@@ -19,7 +19,16 @@ export function resolveTargetScreen(explicitScreen, focusedMonitor, screens, mon
     return null
 }
 
-export function toggleOverlay(state, id, targetScreen, page = "") {
+export function openOverlay(state, id, targetScreen) {
+    if (!id) return initialState()
+    const current = state || initialState()
+    return {
+        activeId: id,
+        activeScreen: targetScreen || (current.activeId === id ? current.activeScreen : null) || null,
+    }
+}
+
+export function toggleOverlay(state, id, targetScreen) {
     if (!id) return initialState()
     const current = state || initialState()
     if (current.activeId === id && (!targetScreen || current.activeScreen === targetScreen)) {
@@ -28,7 +37,6 @@ export function toggleOverlay(state, id, targetScreen, page = "") {
     return {
         activeId: id,
         activeScreen: targetScreen || null,
-        activePage: page || "",
     }
 }
 
@@ -43,5 +51,5 @@ export function shouldSuppressOsd(state) {
 }
 
 export function shouldSuppressToasts(state) {
-    return !!(state && state.activeId === "calendar")
+    return !!(state && state.activeId === "quick-settings")
 }

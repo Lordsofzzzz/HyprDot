@@ -16,9 +16,7 @@ ShellRoot {
     Osd {}
     NotificationPopup {}
 
-    CalendarPanel {}
     PowerMenu {}
-    QuickSettings {}
     Launcher {}
     WallpaperPicker {}
 

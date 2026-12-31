@@ -8,6 +8,7 @@ Singleton {
         id: _timer
     }
 
+    readonly property TimedToggle timer: _timer
     property alias active: _timer.active
     readonly property alias duration: _timer.duration
     readonly property alias status: _timer.status

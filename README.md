@@ -85,25 +85,48 @@ quickshell/
 ├── shell.qml              # entry point — wires everything together
 ├── picker.qml             # standalone first-login and recovery entry point
 ├── WallpaperPicker.qml    # shared wallpaper and palette selector
-├── Bar.qml                # per-screen panel window (anchored top bar)
-├── Colors.qml             # color singleton
-├── colors.json            # generated palette
-├── Config.qml             # hardcoded singleton (spacing, fonts, maxNotifications)
+├── Bar.qml                # per-screen top bar fused with the curved Quick Settings drawer
+├── Launcher.qml           # app launcher overlay (SUPER+SPACE)
 ├── PowerMenu.qml          # power overlay — lock/suspend/hibernate/reboot/shutdown (SUPER+L)
+├── Colors.qml             # color singleton (watches colors.json)
+├── colors.json            # generated palette
+├── Config.qml             # shared layout, typography, and opacity tokens
 ├── services/
-│   ├── BrightnessService.qml  # brightness singleton — udev monitor
-│   └── NotificationService.qml # notification tracking, history and Do Not Disturb
+│   ├── QuickSettings.qml       # unified drawer navigation, shortcuts (SUPER+A, ALT+C)
+│   ├── OverlayController.qml   # mutual exclusion and OSD/toast suppression
+│   ├── Audio.qml               # PipeWire sinks, sources, mixer streams, and stereo balance
+│   ├── BrightnessService.qml   # backlight control and udev monitor
+│   ├── Network.qml             # Wi-Fi and ethernet via NetworkManager / nmcli
+│   ├── Bluetooth.qml           # BlueZ adapter, scan, pair, trust, and forget
+│   ├── Notifications.qml       # notification tracking, history, and Do Not Disturb
+│   ├── IdleInhibit.qml         # Keep Awake idle inhibitor and countdown timer
+│   ├── NightLight.qml          # hyprsunset temperature and daily schedule
+│   ├── MediaPlayback.qml       # MPRIS playback, seek, and player switching
+│   ├── Telemetry.qml           # CPU, GPU, RAM, storage, network, and battery monitor
+│   ├── Session.qml             # Hyprland workspace and power actions
+│   └── ThemeSelection.qml      # wallpaper and palette discovery / apply
 └── components/
-    ├── Workspaces.qml     # workspace indicators — dynamic visibility
-    ├── WindowTitle.qml    # active Hyprland window title
-    ├── ClockWidget.qml    # date/time display
-    ├── AudioWidget.qml    # PipeWire volume and headphone states
-    ├── MicMuteWidget.qml  # mic mute indicator (hidden when unmuted)
-    ├── BatteryWidget.qml  # UPower battery with charge thresholds
-    ├── BluetoothWidget.qml# adapter state icon (on/connected/off)
-    ├── NetworkWidget.qml  # Wi-Fi / ethernet status icon
-    ├── Osd.qml            # on-screen display for volume, mic, brightness
-    └── NotificationPopup.qml # per-screen notification toasts
+    ├── QuickSettingsDrawer.qml # single-surface curved top drawer fused with the top bar
+    ├── SettingsCard.qml        # Controls view, lazy sub-page loader, dots, and Calendar
+    ├── CalendarView.qml        # integrated monthly calendar
+    ├── NotificationsView.qml   # notification history view
+    ├── SystemPage.qml          # system monitor & resource details (SystemDetails, BatteryPage)
+    ├── NetworkPage.qml         # Wi-Fi list, password prompt, and connection management
+    ├── BluetoothPage.qml       # Bluetooth device list and management
+    ├── AudioPage.qml           # output/input pickers, balance, app mixer, and microphone gain
+    ├── NightLightPage.qml      # color temperature slider and daily schedule
+    ├── CountdownPage.qml       # duration picker for Keep Awake and Do Not Disturb
+    ├── LevelSlider.qml         # 2px hairline slider with hover/drag wave physics
+    ├── Workspaces.qml          # workspace indicators — dynamic visibility
+    ├── WindowTitle.qml         # active Hyprland window title
+    ├── ClockWidget.qml         # date/time display (opens Notifications or Controls)
+    ├── AudioWidget.qml         # PipeWire volume and headphone states
+    ├── MicMuteWidget.qml       # mic mute indicator (hidden when unmuted)
+    ├── BatteryWidget.qml       # UPower battery with charge thresholds
+    ├── BluetoothWidget.qml     # adapter state icon (on/connected/off)
+    ├── NetworkWidget.qml       # Wi-Fi / ethernet status icon
+    ├── Osd.qml                 # on-screen display for volume, mic, brightness
+    └── NotificationPopup.qml   # per-screen notification toasts
 ```
 
 The singleton `Colors.qml` watches `colors.json` so palette changes update the running shell. The OSD is triggered automatically via Pipewire (`VolumeChanged`, `MutedChanged`) for volume/mute/mic, and via `BrightnessService.changed` (udev monitor) for brightness.
@@ -159,7 +182,8 @@ SUPER is the Windows/Mod4 key.
 | `SUPER+SHIFT+Q` | Logout |
 | `SUPER+L` | Toggle power menu |
 | `SUPER+SHIFT+L` | Lock screen |
-| `SUPER+A` | Centered quick settings (also click the status icons, use arrows to navigate and Escape to close) |
+| `SUPER+A` | Top-bar Quick Settings drawer (also click the status icons; arrows navigate, Space toggles, Enter opens sub-views, Tab switches views, Esc closes) |
+| `ALT+C` | Open drawer to Calendar / Notifications (also click the top-bar clock) |
 | `SUPER+T` | Wallpaper + palette picker (↑↓ row, ←→ scroll, ↵ apply) |
 | `SUPER+S` | Toggle scratchpad (special workspace "magic") |
 | `SUPER+SHIFT+S` | Move window to scratchpad |
@@ -183,17 +207,24 @@ SUPER is the Windows/Mod4 key.
 
 ### Quick settings
 
-Open with `SUPER+A` or click the status icons. Scroll over any slider to
-adjust it. Right-click the speaker, microphone, Bluetooth or Wi-Fi icon to
-choose a device or network. With keyboard focus on an icon, use
-`Shift+F10` or the Menu key. Use arrows and Enter to select, then Escape to
-go back or close the panel.
+Open with `SUPER+A`, `ALT+C`, or by clicking the top-bar clock or status icons.
+The drawer emerges seamlessly from the top bar with Quick Settings on the left
+and the monthly Calendar pinned on the right (`[` / `]` shift months, `0` or
+`Home` jumps back to today).
 
-Click the activity waveform beside Night Light to open System. Select Battery
-for charge status, health, charge limit, cycle count, estimated time and power
-when available. The top-bar battery opens the same details directly.
-The Battery row shows watts flowing into (+) or out of (−) the battery.
-Battery details graph the last 30 seconds of readings while open.
+Keyboard controls are uniform across every view:
+- **`Up` / `Down`** move between rows (wrapping on the main Controls view).
+- **`Left` / `Right`** step toggles or adjust sliders; **`Left`** goes back on sub-pages.
+- **`Space`** toggles ON/OFF, mutes sliders, connects/disconnects devices, or dismisses notifications.
+- **`Enter`** opens a control's second view (or selects an item when there is no deeper view).
+- **`Tab`** cycles top-level views (**Controls** · **Notifications** when unread · **System**), also clickable via the bottom dots.
+- **`Escape`** goes back or closes the drawer.
+
+Switch to **System** with `Tab`, the bottom dots, or by right-clicking the
+top-bar status icons. Select **Battery** (or click the top-bar battery icon
+directly) for charge status, health, charge limit, cycle count, estimated time
+and power when available. The Battery row shows watts flowing into (+) or out
+of (−) the battery and graphs the last 30 seconds while open.
 
 The monitor samples once per second while open. Waveforms show the last
 30 seconds. Each detected Intel, AMD or NVIDIA DRM card gets its own row.
@@ -203,54 +234,49 @@ temperature and VRAM depend on driver support. NVIDIA readings require
 supported hardware sensors. Battery readings require UPower.
 Storage covers the home filesystem. Network rates combine physical interfaces.
 
-Select a resource row or the network speeds to open its details. Back or
-Escape returns to the overview. CPU usage is grouped by physical core.
-GPU details include VRAM, power and clocks when available. The network
-graph shows download speed. Storage I/O uses the backing device counters.
-Advanced readings are collected only for the selected resource.
+Select a resource row or the network speeds (`Enter` / `Right`) to open its
+details. `Left` or `Escape` returns to the overview. CPU usage is grouped by
+physical core. GPU details include VRAM, power and clocks when available.
+The network graph shows download speed. Storage I/O uses the backing device
+counters. Advanced readings are collected only for the selected resource.
 
-Click the coffee cup for Keep Awake or the moon for Do Not Disturb.
-Right-click either icon to choose 15 minutes, 30 minutes, 1 hour, 2 hours
-or **Until turned off**. Hover to see the remaining time. Both timers keep
-running after Settings closes and reset when QuickShell restarts.
-Keep Awake pauses idle locking and screen blanking. The top bar shows a
-filled cup while active. Manual locking still works.
+Click or press `Space` on the coffee cup for Keep Awake or the moon for Do Not
+Disturb. Right-click or press `Enter` on either icon to choose 15 minutes,
+30 minutes, 1 hour, 2 hours or **Until turned off** (selecting the active
+duration or **Turn off** disables it). Both timers keep running after the
+drawer closes and reset when QuickShell restarts. Keep Awake pauses idle
+locking and screen blanking and shows a filled cup in the top bar while active.
 
-Click the sunset to toggle Night Light. Right-click to adjust the temperature
-(2500–6500 K) or enable **Daily schedule**. Edit the start and end in local
-24-hour time and press Enter. The default window is 20:00–07:00. A manual
-toggle lasts until the next scheduled change. QuickShell saves the schedule
-and temperature in `~/.config/hyprdot-night-light.ini` and starts hyprsunset
-on demand, so leave it out of autostart.
+Click or press `Space` on the sunset to toggle Night Light. Right-click or
+press `Enter` to adjust the temperature (2500–6500 K) or enable **Daily
+schedule**. Edit the start and end in local 24-hour time and press Enter. The
+default window is 20:00–07:00. A manual toggle lasts until the next scheduled
+change. QuickShell saves the schedule and temperature in
+`~/.config/hyprdot-night-light.ini` and starts hyprsunset on demand, so leave
+it out of autostart.
 
-Speaker volume and microphone gain sit side by side above the brightness
-slider. Click either audio icon to mute or unmute it. Right-click the
-speaker to open output selection and the per-app mixer. Apps with multiple
-playback streams can appear more than once.
-Right-click the microphone to select an input and see its live level.
-The meter disconnects when the microphone is muted or you leave Audio input.
-Device lists open on the current default and stay open after selection.
-Stereo outputs include a balance slider. **Center** restores both channels
-to the louder channel’s level. At zero volume, raise the volume first.
+Full-width Volume and Brightness sliders sit beneath the five quick toggles.
+Click the volume icon (or press `Space`/`m` on the slider) to mute or unmute.
+Right-click the volume icon or press `Enter` on the Volume slider to open
+**Audio**: output selection, stereo balance (with **Center** reset), the
+per-app **Mixer**, **Microphone** gain, and **Inputs ›** (live input meter
+disconnects when muted or closed).
 
-The Wi-Fi list shows signal strength and connection status. Select a new
-protected network, enter its password and press Enter. Escape cancels.
-New enterprise networks require setup outside Quick Settings.
-Use the chevron or Right arrow on a saved network to see security and signal
-strength. The connected network also shows its IPv4 address via nmcli.
-Select **Forget**, then **Confirm forget** to remove the saved connection.
+The Wi-Fi list shows signal strength and connection status. `Space` connects or
+disconnects; `Enter` or `Right` opens connection details (**Forget** /
+**Confirm forget**, IPv4 address via nmcli) on saved networks. Selecting a new
+protected network prompts for its password. New enterprise networks require
+setup outside Quick Settings.
 
-Right-click Bluetooth and select **Scan** to find nearby devices. Scanning
-stops after 30 seconds or when you leave the list. Select an unpaired
-device to pair, or select it again while pairing to cancel. Devices that
-require a PIN or passkey need a Bluetooth pairing agent.
+Right-click or press `Enter` on Bluetooth and select **Scan** to find nearby
+devices (stops after 30 seconds or when leaving). `Space` connects,
+disconnects, or pairs; `Enter` or `Right` on a paired device opens trust and
+forget management. Devices requiring a PIN or passkey need a Bluetooth pairing
+agent.
 
-Select a paired device to connect or disconnect. Use its chevron or the
-Right arrow key to manage trust or forget the device. Forget requires a
-second click to confirm.
-
-The media row appears when a player is available. Scroll over the title to
-switch players or click it to raise the player if supported.
-For seekable tracks with a known duration, click or drag the bar below the
-controls. Hover to see elapsed and total time. Arrow keys seek by one second
-when the bar has focus.
+The inline media row appears whenever an MPRIS player is active (and stays
+visible when paused so you can resume playback). Scroll over the title to
+switch players or click it to raise the player if supported. For seekable
+tracks, drag or scroll the seek bar, press `Space` to play/pause, or use
+`Left` / `Right` for duration-adaptive seeking (`5s`–`30s` taps, `Shift` for
+`15s`–`2m` jumps, and hold-to-accelerate on long videos).

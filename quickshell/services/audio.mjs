@@ -55,11 +55,7 @@ export function describeAudioDevice(device, isCurrent) {
     return {
         title: d.description || d.nickname || d.name || "",
         status: isCurrent ? "Default" : "",
-        badge: "",
         selected: !!isCurrent,
-        available: true,
-        manageable: false,
-        manageLabel: "",
     }
 }
 

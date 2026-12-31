@@ -14,6 +14,7 @@ Singleton {
         id: _quiet
     }
 
+    readonly property TimedToggle quietTimer: _quiet
     property var _state: Logic.initialState()
     property var _handles: ({})
 

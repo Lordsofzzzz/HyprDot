@@ -28,6 +28,18 @@ export function formatTimestamp(seconds) {
         + ":" + String(Math.floor(safe % 60)).padStart(2, "0")
 }
 
+export function seekStepSeconds(duration, coarse = false, repeatCount = 0) {
+    const safe = Number.isFinite(duration) && duration > 0 ? duration : 0
+    let base = 5
+    if (safe >= 7200) base = 30
+    else if (safe >= 2700) base = 15
+    else if (safe >= 600) base = 10
+    const step = coarse ? (safe >= 2700 ? base * 4 : base * 3) : base
+    if (repeatCount >= 18) return step * 4
+    if (repeatCount >= 8) return step * 2
+    return step
+}
+
 export function computeSeekState(player, lastSeek) {
     const sameTrack = !!player && !!lastSeek && lastSeek.player === player && lastSeek.track === player.uniqueId
     const canSeekNow = !!(player && player.canSeek && player.positionSupported)

@@ -100,8 +100,6 @@ Singleton {
     readonly property string managedTitle: _managedInfo.title
     readonly property string managedSubtitle: _managedInfo.subtitle
     readonly property string managedDetailLine: _managedInfo.detailLine
-    readonly property bool hasSecondaryAction: false
-    readonly property string secondaryActionLabel: ""
     readonly property bool canForget: _managedInfo.canForget
 
     function toggleWifi() {
@@ -156,8 +154,6 @@ Singleton {
         _ipv4Raw = ""
         _ipv4Proc.running = false
     }
-
-    function triggerSecondaryAction() {}
 
     function requestForget() {
         if (!_managed) return

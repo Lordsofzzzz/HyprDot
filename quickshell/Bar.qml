@@ -6,20 +6,39 @@ import Quickshell.Hyprland
 import Quickshell.Services.SystemTray
 import "components"
 import "services"
+import "."
 
 PanelWindow {
     id: bar
     required property var modelData
+    readonly property int barH: Config.barHeight + Config.barOuterMargin
+
     anchors { top: true; left: true; right: true }
-    implicitHeight: Config.barHeight + Config.barOuterMargin
-    exclusiveZone: Config.barHeight + Config.barOuterMargin
+    implicitHeight: bar.screen?.height ?? 1080
+    exclusiveZone: bar.barH
     color: "transparent"
+    mask: Region {
+        item: drawer.openRequested ? fullMask : barBg
+    }
     WlrLayershell.namespace: "quickshell-bar"
+    WlrLayershell.keyboardFocus: drawer.openRequested ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+
+    Item {
+        id: fullMask
+        anchors.fill: parent
+    }
 
     // Keep the inhibitor on a persistent surface when Quick Settings closes.
     IdleInhibitor {
         window: bar
         enabled: IdleInhibit.active
+    }
+
+    QuickSettingsDrawer {
+        id: drawer
+        anchors.fill: parent
+        screen: bar.screen
+        barH: bar.barH
     }
 
     Rectangle {
@@ -34,7 +53,9 @@ PanelWindow {
         }
         height: Config.barHeight
         radius: Config.barRadius
-        color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.barOpacity)
+        color: drawer.glassVisible
+            ? "transparent"
+            : Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.barOpacity)
 
         RowLayout {
             id: leftSection
@@ -111,8 +132,12 @@ PanelWindow {
             RowLayout {
                 spacing: Config.looseSpacing
                 TapHandler {
-                    onTapped: point => OverlayController.toggle("quick-settings", bar.screen,
+                    onTapped: point => QuickSettings.toggle(bar.screen,
                         battery.visible && point.position.x >= battery.x ? "Battery" : "")
+                }
+                TapHandler {
+                    acceptedButtons: Qt.RightButton
+                    onTapped: QuickSettings.toggle(bar.screen, "System")
                 }
                 BarIcon {
                     visible: IdleInhibit.active
@@ -130,5 +155,4 @@ PanelWindow {
             }
         }
     }
-
 }

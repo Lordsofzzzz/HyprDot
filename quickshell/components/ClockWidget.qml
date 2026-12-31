@@ -36,10 +36,10 @@ Item {
         }
     }
 
-    // Click opens the calendar + notifications panel
+    // Click opens the unified top panel (Notifications when history > 0, else Controls).
     MouseArea {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
-        onClicked: OverlayController.toggle("calendar", clock.screen, "")
+        onClicked: QuickSettings.toggleClock(clock.screen)
     }
 }

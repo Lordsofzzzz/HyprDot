@@ -82,9 +82,8 @@ OverlayWindow {
             anchors.centerIn: parent
             width: Math.min(624, parent.width - 24)
             height: grid.implicitHeight + 64
-            radius: Config.squareRadius
+            radius: Config.panelRadius
             color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.denseGlassOpacity)
-            border.color: Config.glassBorder
 
             MouseArea { anchors.fill: parent }
 
