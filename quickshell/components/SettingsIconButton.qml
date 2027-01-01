@@ -67,9 +67,9 @@ AbstractButton {
             sourceSize: Qt.size(key.iconSize, key.iconSize)
             source: "../icons/" + key.symbol + ".svg"
             color: (key.hovered || key.visualFocus) && key.tint === Colors.dim ? Colors.fg : key.tint
-            scale: key.hovered || key.visualFocus ? 1.1 : 1.0
+            opacity: key.hovered || key.visualFocus ? 1.0 : (key.tint === Colors.accent ? 0.9 : 0.72)
             Behavior on color { ColorAnimation { duration: 100 } }
-            Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+            Behavior on opacity { NumberAnimation { duration: 100 } }
         }
     }
 }
