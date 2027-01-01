@@ -12,6 +12,7 @@ import Quickshell.Io
 import "."
 import "components"
 import "services/calculator.mjs" as Calc
+import "services/launcher.mjs" as LaunchLogic
 
 OverlayWindow {
     id: root
@@ -86,7 +87,16 @@ OverlayWindow {
             root.dismiss()
             return
         }
-        entry.execute()
+        const spec = LaunchLogic.buildLaunchSpec(entry)
+        if (spec) {
+            if (spec.workingDirectory) {
+                Quickshell.execDetached({ command: spec.command, workingDirectory: spec.workingDirectory })
+            } else {
+                Quickshell.execDetached(spec.command)
+            }
+        } else {
+            entry.execute()
+        }
         root.dismiss()
     }
 
