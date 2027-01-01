@@ -8,8 +8,10 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.impl
 import Quickshell
+import Quickshell.Io
 import "."
 import "components"
+import "services/calculator.mjs" as Calc
 
 OverlayWindow {
     id: root
@@ -54,7 +56,17 @@ OverlayWindow {
             .map(x => x.app)
     }
 
-    readonly property var results: filter(input.text)
+    readonly property var calcResult: Calc.evaluate(input.text)
+    readonly property var results: {
+        const apps = filter(input.text)
+        if (!calcResult) return apps
+        return [{
+            isCalc: true,
+            name: calcResult.display,
+            copyValue: calcResult.copyValue,
+            icon: "",
+        }].concat(apps)
+    }
 
     function move(delta) {
         const n = results.length
@@ -64,8 +76,22 @@ OverlayWindow {
 
     function launch(entry) {
         if (!entry || !visible) return
+        if (entry.isCalc) {
+            Quickshell.clipboardText = entry.copyValue
+            copyProc.exec([
+                "sh", "-c",
+                "command -v wl-copy >/dev/null 2>&1 && printf '%s' \"$1\" | wl-copy || true",
+                "sh", entry.copyValue
+            ])
+            root.dismiss()
+            return
+        }
         entry.execute()
         root.dismiss()
+    }
+
+    Process {
+        id: copyProc
     }
 
     onVisibleChanged: {
@@ -196,11 +222,27 @@ OverlayWindow {
                             anchors.fill: parent
                             spacing: 16
 
-                            Image {
+                            Item {
                                 Layout.preferredWidth: 20
                                 Layout.preferredHeight: 20
-                                sourceSize: Qt.size(20, 20)
-                                source: Quickshell.iconPath(row.modelData.icon, "application-x-executable")
+
+                                IconImage {
+                                    visible: !!row.modelData.isCalc
+                                    anchors.centerIn: parent
+                                    source: "icons/calculator.svg"
+                                    sourceSize: Qt.size(16, 16)
+                                    color: row.selected ? Colors.accent : Colors.dim
+                                    Behavior on color { ColorAnimation { duration: 100 } }
+                                }
+
+                                Image {
+                                    visible: !row.modelData.isCalc
+                                    anchors.fill: parent
+                                    sourceSize: Qt.size(20, 20)
+                                    source: row.modelData.isCalc
+                                        ? ""
+                                        : Quickshell.iconPath(row.modelData.icon, "application-x-executable")
+                                }
                             }
 
                             Text {
@@ -210,8 +252,18 @@ OverlayWindow {
                                 textFormat: Text.PlainText
                                 font.family: "Inter"
                                 font.pixelSize: Config.smallFontSize
+                                font.weight: row.modelData.isCalc ? Font.Medium : Font.Normal
                                 color: row.selected ? Colors.accent : Colors.fg
                                 Behavior on color { ColorAnimation { duration: 100 } }
+                            }
+
+                            Text {
+                                visible: !!row.modelData.isCalc && row.selected
+                                text: "Copy"
+                                font.family: "Inter"
+                                font.pixelSize: Config.tinyFontSize
+                                color: Colors.dim
+                                opacity: 0.7
                             }
 
                             IconImage {

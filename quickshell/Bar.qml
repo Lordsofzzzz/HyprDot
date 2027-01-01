@@ -12,16 +12,18 @@ PanelWindow {
     id: bar
     required property var modelData
     readonly property int barH: Config.barHeight + Config.barOuterMargin
+    readonly property bool wallpaperOpen: !!(wallpaperDrawerLoader.item && wallpaperDrawerLoader.item.openRequested)
+    readonly property bool wallpaperGlassVisible: !!(wallpaperDrawerLoader.item && wallpaperDrawerLoader.item.glassVisible)
 
     anchors { top: true; left: true; right: true }
     implicitHeight: bar.screen?.height ?? 1080
     exclusiveZone: bar.barH
     color: "transparent"
     mask: Region {
-        item: drawer.openRequested ? fullMask : barBg
+        item: (drawer.openRequested || bar.wallpaperOpen) ? fullMask : barBg
     }
     WlrLayershell.namespace: "quickshell-bar"
-    WlrLayershell.keyboardFocus: drawer.openRequested ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: (drawer.openRequested || bar.wallpaperOpen) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     Item {
         id: fullMask
@@ -37,8 +39,20 @@ PanelWindow {
     QuickSettingsDrawer {
         id: drawer
         anchors.fill: parent
+        focus: drawer.openRequested
         screen: bar.screen
         barH: bar.barH
+    }
+
+    Loader {
+        id: wallpaperDrawerLoader
+        anchors.fill: parent
+        focus: bar.wallpaperOpen
+        source: Qt.resolvedUrl("components/WallpaperDrawer.qml")
+        onLoaded: {
+            item.screen = Qt.binding(() => bar.screen)
+            item.barH = Qt.binding(() => bar.barH)
+        }
     }
 
     Rectangle {
@@ -53,7 +67,7 @@ PanelWindow {
         }
         height: Config.barHeight
         radius: Config.barRadius
-        color: drawer.glassVisible
+        color: (drawer.glassVisible || bar.wallpaperGlassVisible)
             ? "transparent"
             : Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.barOpacity)
 

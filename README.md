@@ -7,15 +7,20 @@ Hyprland dotfiles — the repo lives directly at `~/.config`, no symlink manager
 <p align="center">
   <img src="assets/screenshot-1.png" width="32%" />
   <img src="assets/screenshot-2.png" width="32%" />
-  <img src="assets/screenshot-3.png" width="32%" />
+  <img src="assets/screenshot-12.png" width="32%" />
 </p>
 <p align="center">
   <img src="assets/screenshot-4.png" width="32%" />
-  <img src="assets/screenshot-5.png" width="32%" />
-  <img src="assets/screenshot-6.png" width="32%" />
+  <img src="assets/screenshot-3.png" width="32%" />
+  <img src="assets/screenshot-7.png" width="32%" />
 </p>
 <p align="center">
-  <img src="assets/screenshot-7.png" width="32%" />
+  <img src="assets/screenshot-10.png" width="32%" />
+  <img src="assets/screenshot-11.png" width="32%" />
+  <img src="assets/screenshot-5.png" width="32%" />
+</p>
+<p align="center">
+  <img src="assets/screenshot-6.png" width="32%" />
   <img src="assets/screenshot-8.png" width="32%" />
   <img src="assets/screenshot-9.png" width="32%" />
 </p>
@@ -85,9 +90,9 @@ Custom Wayland shell with system integration. Entry point: [`shell.qml`](quicksh
 quickshell/
 ├── shell.qml              # entry point — wires everything together
 ├── picker.qml             # standalone first-login and recovery entry point
-├── WallpaperPicker.qml    # shared wallpaper and palette selector
-├── Bar.qml                # per-screen top bar fused with the curved Quick Settings drawer
-├── Launcher.qml           # app launcher overlay (SUPER+SPACE)
+├── WallpaperPicker.qml    # standalone first-login / recovery wallpaper & palette wrapper
+├── Bar.qml                # per-screen top bar fused with Quick Settings & Wallpaper drawers
+├── Launcher.qml           # app launcher & inline calculator overlay (SUPER+SPACE)
 ├── ClipboardMenu.qml      # clipboard history overlay (SUPER+C)
 ├── PolkitDialog.qml       # native Polkit authentication prompt
 ├── PowerMenu.qml          # power overlay — lock/suspend/hibernate/reboot/shutdown (SUPER+L)
@@ -111,6 +116,8 @@ quickshell/
 │   └── ThemeSelection.qml      # wallpaper and palette discovery / apply
 └── components/
     ├── QuickSettingsDrawer.qml # single-surface curved top drawer fused with the top bar
+    ├── WallpaperDrawer.qml     # single-surface curved wallpaper & palette strip fused with the top bar
+    ├── WallpaperStripContent.qml # shared filmstrip & morphing palette dots UI
     ├── SettingsCard.qml        # Controls view, lazy sub-page loader, dots, and Calendar
     ├── CalendarView.qml        # integrated monthly calendar
     ├── NotificationsView.qml   # notification history view
@@ -186,11 +193,11 @@ SUPER is the Windows/Mod4 key.
 | `SUPER+SHIFT+Q` | Logout |
 | `SUPER+L` | Toggle power menu |
 | `SUPER+SHIFT+L` | Lock screen |
-| `SUPER+SPACE` | App launcher |
+| `SUPER+SPACE` | App launcher & inline calculator (math, percentages, unit conversions) |
 | `SUPER+C` | Clipboard history (↑↓ navigate, ↵ copy & close, Del remove, Esc close) |
 | `SUPER+A` | Top-bar Quick Settings drawer (also click the status icons; arrows navigate, Space toggles, Enter opens sub-views, Tab switches views, Esc closes) |
 | `ALT+C` | Open drawer to Calendar / Notifications (also click the top-bar clock) |
-| `SUPER+T` | Wallpaper + palette picker (↑↓ row, ←→ scroll, ↵ apply) |
+| `SUPER+T` | Top-bar fused wallpaper & palette strip (↑↓ row, ←→ or scroll browse, ↵ apply) |
 | `SUPER+S` | Toggle scratchpad (special workspace "magic") |
 | `SUPER+SHIFT+S` | Move window to scratchpad |
 | `SUPER+V` | Toggle float |

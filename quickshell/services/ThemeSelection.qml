@@ -2,11 +2,19 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import "themeSelection.mjs" as Logic
 
 Singleton {
     id: root
+
+    readonly property bool pickerOpen: OverlayController.activeId === "wallpaper"
+    readonly property var pickerScreen: OverlayController.activeScreen
+
+    function closePicker() {
+        OverlayController.close("wallpaper")
+    }
 
     readonly property string _home: Quickshell.env("HOME")
     readonly property string _cfgDir: Quickshell.env("XDG_CONFIG_HOME") || (_home + "/.config")
@@ -32,8 +40,6 @@ Singleton {
         _savedWallpaper = null
         error = ""
         if (!_palProc.running) {
-            palettes = []
-            selectedPaletteIndex = -1
             _palProc.running = true
         }
     }
@@ -74,7 +80,7 @@ Singleton {
         return Logic.formatStatusText({
             applying,
             error,
-            loading: loadingPalettes || !folderReady,
+            loading: (loadingPalettes && palettes.length === 0) || !folderReady,
             paletteCount: palettes.length,
             wallpaperCount,
             standalone,
@@ -129,5 +135,11 @@ Singleton {
             }
             root.applyCompleted(res.outcome)
         }
+    }
+
+    GlobalShortcut {
+        name: "wallpaper"
+        description: "Toggle wallpaper/palette picker"
+        onPressed: OverlayController.toggle("wallpaper", null)
     }
 }

@@ -20,7 +20,6 @@ ShellRoot {
     Launcher {}
     ClipboardMenu {}
     PolkitDialog {}
-    WallpaperPicker {}
 
     Variants {
         model: Quickshell.screens

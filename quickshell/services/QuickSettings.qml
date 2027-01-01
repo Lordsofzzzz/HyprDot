@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
 import "quickSettings.mjs" as Logic
 
 Singleton {
@@ -86,5 +87,12 @@ Singleton {
         name: "calendar"
         description: "Toggle calendar and notifications"
         onPressed: root.toggleClock(null)
+    }
+
+    IpcHandler {
+        target: "quicksettings"
+        function open(page: string) {
+            root.toggle(null, page)
+        }
     }
 }
