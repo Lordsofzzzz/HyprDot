@@ -1,6 +1,15 @@
 // Pure Polkit authentication prompt helpers.
 // QJSEngine-safe (no object spread syntax).
 
+export function formatActionMessage(message) {
+    if (typeof message !== "string") return "Authentication required"
+    let cleaned = message.trim()
+    if (!cleaned) return "Authentication required"
+    cleaned = cleaned.replace(/^authentication is required to\s+/i, "").replace(/\.+$/, "").trim()
+    if (!cleaned) return "Authentication required"
+    return cleaned.charAt(0).toUpperCase() + cleaned.slice(1)
+}
+
 export function formatPromptPlaceholder(inputPrompt) {
     if (typeof inputPrompt !== "string") return "Password"
     const cleaned = inputPrompt.trim().replace(/:+\s*$/, "").trim()

@@ -118,8 +118,8 @@ Scope {
         // ── Centered glass card ────────────────────────────────
         Rectangle {
             anchors.centerIn: parent
-            width: Math.min(440, parent.width - 24)
-            height: col.implicitHeight + 56
+            width: Math.min(480, parent.width - 24)
+            height: col.implicitHeight + 48
             radius: Config.panelRadius
             color: Qt.rgba(Colors.bg.r, Colors.bg.g, Colors.bg.b, Config.denseGlassOpacity)
 
@@ -129,66 +129,20 @@ Scope {
                     left: parent.left
                     right: parent.right
                     top: parent.top
-                    topMargin: 28
+                    topMargin: 24
                     leftMargin: 32
                     rightMargin: 32
                 }
-                spacing: 16
+                spacing: 12
 
-                // ── Header row ─────────────────────────────────
+                // ── Action caption row ─────────────────────────
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 12
 
-                    IconImage {
-                        source: "icons/lock.svg"
-                        sourceSize: Qt.size(20, 20)
-                        color: Colors.accent
-                    }
-
                     Text {
                         Layout.fillWidth: true
-                        text: "Authentication required"
-                        font.family: "Inter"
-                        font.pixelSize: Config.fontSize
-                        font.weight: Font.Medium
-                        color: Colors.fg
-                        elide: Text.ElideRight
-                        textFormat: Text.PlainText
-                    }
-
-                    Text {
-                        visible: text !== ""
-                        text: Logic.formatIdentityLabel(root.flow ? root.flow.selectedIdentity : null)
-                        font.family: "Inter"
-                        font.pixelSize: Config.tinyFontSize
-                        color: (root.canCycleIdentity && identityArea.containsMouse) ? Colors.accent : Colors.dim
-                        opacity: (root.canCycleIdentity && identityArea.containsMouse) ? 1.0 : 0.78
-                        textFormat: Text.PlainText
-                        Behavior on color { ColorAnimation { duration: 100 } }
-                        Behavior on opacity { NumberAnimation { duration: 100 } }
-
-                        MouseArea {
-                            id: identityArea
-                            anchors.fill: parent
-                            anchors.margins: -6
-                            enabled: root.canCycleIdentity
-                            hoverEnabled: root.canCycleIdentity
-                            cursorShape: root.canCycleIdentity ? Qt.PointingHandCursor : Qt.ArrowCursor
-                            onClicked: root.cycleIdentity(1)
-                        }
-                    }
-                }
-
-                // ── Message block ──────────────────────────────
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 4
-
-                    Text {
-                        Layout.fillWidth: true
-                        visible: text !== ""
-                        text: root.flow ? (root.flow.message || "") : ""
+                        text: Logic.formatActionMessage(root.flow ? root.flow.message : "")
                         font.family: "Inter"
                         font.pixelSize: Config.smallFontSize
                         color: Colors.dim
@@ -197,117 +151,119 @@ Scope {
                     }
 
                     Text {
-                        Layout.fillWidth: true
-                        visible: text !== ""
-                        text: root.flow ? (root.flow.actionId || "") : ""
-                        font.family: "JetBrains Mono"
-                        font.pixelSize: Config.tinyFontSize - 1
-                        color: Colors.dim
-                        opacity: 0.55
-                        elide: Text.ElideMiddle
+                        visible: root.canCycleIdentity && text !== ""
+                        text: Logic.formatIdentityLabel(root.flow ? root.flow.selectedIdentity : null)
+                        font.family: "Inter"
+                        font.pixelSize: Config.tinyFontSize
+                        color: identityArea.containsMouse ? Colors.accent : Colors.dim
+                        opacity: identityArea.containsMouse ? 1.0 : 0.72
                         textFormat: Text.PlainText
+                        Behavior on color { ColorAnimation { duration: 100 } }
+                        Behavior on opacity { NumberAnimation { duration: 100 } }
+
+                        MouseArea {
+                            id: identityArea
+                            anchors.fill: parent
+                            anchors.margins: -6
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.cycleIdentity(1)
+                        }
                     }
                 }
 
-                // ── Password input block ───────────────────────
-                ColumnLayout {
+                // ── Password input row (exact Launcher grammar) ─
+                RowLayout {
                     Layout.fillWidth: true
-                    spacing: 8
+                    Layout.preferredHeight: 40
+                    spacing: 16
 
-                    RowLayout {
+                    IconImage {
+                        source: "icons/lock.svg"
+                        sourceSize: Qt.size(20, 20)
+                        color: root.status.isError ? Colors.urgent : Colors.accent
+                        Behavior on color { ColorAnimation { duration: 120 } }
+                    }
+
+                    TextInput {
+                        id: input
+                        Accessible.name: Logic.formatPromptPlaceholder(root.flow ? root.flow.inputPrompt : "")
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 36
-                        spacing: 12
+                        font.family: "Inter"
+                        font.pixelSize: Config.fontSize
+                        color: Colors.fg
+                        selectionColor: Colors.accent
+                        selectedTextColor: Colors.bg
+                        clip: true
+                        enabled: !root.submitting
+                        echoMode: Logic.shouldMaskInput(root.flow ? root.flow.responseVisible : false, root.revealPassword)
+                                  ? TextInput.Password
+                                  : TextInput.Normal
+                        passwordCharacter: "•"
+                        cursorDelegate: Rectangle { width: 2; color: Colors.accent }
 
-                        TextInput {
-                            id: input
-                            Accessible.name: Logic.formatPromptPlaceholder(root.flow ? root.flow.inputPrompt : "")
-                            Layout.fillWidth: true
-                            font.family: "Inter"
-                            font.pixelSize: Config.fontSize
-                            color: Colors.fg
-                            selectionColor: Colors.accent
-                            selectedTextColor: Colors.bg
-                            clip: true
-                            enabled: !root.submitting
-                            echoMode: Logic.shouldMaskInput(root.flow ? root.flow.responseVisible : false, root.revealPassword)
-                                      ? TextInput.Password
-                                      : TextInput.Normal
-                            passwordCharacter: "•"
-                            cursorDelegate: Rectangle { width: 2; color: Colors.accent }
-
-                            Text {
-                                visible: !input.displayText
-                                text: Logic.formatPromptPlaceholder(root.flow ? root.flow.inputPrompt : "")
-                                color: Colors.dim
-                                opacity: 0.85
-                                font: input.font
-                            }
-
-                            Keys.onEscapePressed: root.cancel()
-                            Keys.onReturnPressed: root.submit()
-                            Keys.onEnterPressed: root.submit()
-                            Keys.onTabPressed: root.cycleIdentity(1)
-                            Keys.onBacktabPressed: root.cycleIdentity(-1)
+                        Text {
+                            visible: !input.displayText
+                            x: 4
+                            text: Logic.formatPromptPlaceholder(root.flow ? root.flow.inputPrompt : "")
+                            color: Colors.dim
+                            font: input.font
                         }
 
-                        Item {
-                            visible: root.flow !== null && !root.flow.responseVisible
-                            Layout.preferredWidth: 18
-                            Layout.preferredHeight: 18
+                        Keys.onEscapePressed: root.cancel()
+                        Keys.onReturnPressed: root.submit()
+                        Keys.onEnterPressed: root.submit()
+                        Keys.onTabPressed: root.cycleIdentity(1)
+                        Keys.onBacktabPressed: root.cycleIdentity(-1)
+                    }
 
-                            IconImage {
-                                anchors.centerIn: parent
-                                source: root.revealPassword ? "icons/eye-off.svg" : "icons/eye.svg"
-                                sourceSize: Qt.size(16, 16)
-                                color: revealArea.containsMouse ? Colors.fg : Colors.dim
-                                opacity: revealArea.containsMouse ? 1.0 : 0.72
-                                Behavior on color { ColorAnimation { duration: 100 } }
-                                Behavior on opacity { NumberAnimation { duration: 100 } }
-                            }
+                    Item {
+                        visible: root.flow !== null && !root.flow.responseVisible
+                        Layout.preferredWidth: 18
+                        Layout.preferredHeight: 18
 
-                            MouseArea {
-                                id: revealArea
-                                anchors.fill: parent
-                                anchors.margins: -6
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.revealPassword = !root.revealPassword
-                            }
+                        IconImage {
+                            anchors.centerIn: parent
+                            source: root.revealPassword ? "icons/eye-off.svg" : "icons/eye.svg"
+                            sourceSize: Qt.size(16, 16)
+                            color: revealArea.containsMouse ? Colors.fg : Colors.dim
+                            opacity: revealArea.containsMouse ? 1.0 : 0.72
+                            Behavior on color { ColorAnimation { duration: 100 } }
+                            Behavior on opacity { NumberAnimation { duration: 100 } }
                         }
 
-                        Item {
-                            Layout.preferredWidth: 18
-                            Layout.preferredHeight: 18
-
-                            IconImage {
-                                anchors.centerIn: parent
-                                source: "icons/enter.svg"
-                                sourceSize: Qt.size(16, 16)
-                                color: Colors.accent
-                                opacity: root.submitReady ? (submitGlyphArea.containsMouse ? 1.0 : 0.88) : 0.35
-                                Behavior on opacity { NumberAnimation { duration: 100 } }
-                            }
-
-                            MouseArea {
-                                id: submitGlyphArea
-                                anchors.fill: parent
-                                anchors.margins: -6
-                                enabled: root.submitReady
-                                hoverEnabled: true
-                                cursorShape: root.submitReady ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                onClicked: root.submit()
-                            }
+                        MouseArea {
+                            id: revealArea
+                            anchors.fill: parent
+                            anchors.margins: -6
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.revealPassword = !root.revealPassword
                         }
                     }
 
-                    Rectangle {
-                        Layout.fillWidth: true
-                        height: 1
-                        color: root.status.isError
-                               ? Colors.urgent
-                               : (input.activeFocus ? Colors.accent : Colors.glassBorder)
-                        Behavior on color { ColorAnimation { duration: 120 } }
+                    Item {
+                        Layout.preferredWidth: 18
+                        Layout.preferredHeight: 18
+
+                        IconImage {
+                            anchors.centerIn: parent
+                            source: "icons/enter.svg"
+                            sourceSize: Qt.size(16, 16)
+                            color: Colors.accent
+                            opacity: root.submitReady ? (submitGlyphArea.containsMouse ? 1.0 : 0.88) : 0.35
+                            Behavior on opacity { NumberAnimation { duration: 100 } }
+                        }
+
+                        MouseArea {
+                            id: submitGlyphArea
+                            anchors.fill: parent
+                            anchors.margins: -6
+                            enabled: root.submitReady
+                            hoverEnabled: true
+                            cursorShape: root.submitReady ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: root.submit()
+                        }
                     }
                 }
 
@@ -321,53 +277,6 @@ Scope {
                     color: root.status.isError ? Colors.urgent : Colors.dim
                     wrapMode: Text.WordWrap
                     textFormat: Text.PlainText
-                }
-
-                // ── Footer actions row ─────────────────────────
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.topMargin: 4
-
-                    Text {
-                        text: "Cancel"
-                        font.family: "Inter"
-                        font.pixelSize: Config.smallFontSize
-                        color: cancelArea.containsMouse ? Colors.fg : Colors.dim
-                        opacity: cancelArea.containsMouse ? 1.0 : 0.82
-                        Behavior on color { ColorAnimation { duration: 100 } }
-                        Behavior on opacity { NumberAnimation { duration: 100 } }
-
-                        MouseArea {
-                            id: cancelArea
-                            anchors.fill: parent
-                            anchors.margins: -6
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.cancel()
-                        }
-                    }
-
-                    Item { Layout.fillWidth: true }
-
-                    Text {
-                        text: "Authenticate"
-                        font.family: "Inter"
-                        font.pixelSize: Config.smallFontSize
-                        font.weight: Font.Medium
-                        color: Colors.accent
-                        opacity: root.submitReady ? (authArea.containsMouse ? 1.0 : 0.88) : 0.4
-                        Behavior on opacity { NumberAnimation { duration: 100 } }
-
-                        MouseArea {
-                            id: authArea
-                            anchors.fill: parent
-                            anchors.margins: -6
-                            enabled: root.submitReady
-                            hoverEnabled: true
-                            cursorShape: root.submitReady ? Qt.PointingHandCursor : Qt.ArrowCursor
-                            onClicked: root.submit()
-                        }
-                    }
                 }
             }
         }

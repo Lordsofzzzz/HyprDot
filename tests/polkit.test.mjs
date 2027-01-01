@@ -1,6 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import {
+    formatActionMessage,
     formatPromptPlaceholder,
     formatIdentityLabel,
     nextIdentityIndex,
@@ -8,6 +9,20 @@ import {
     canSubmit,
     resolveStatus,
 } from "../quickshell/services/polkit.mjs"
+
+test("formatActionMessage strips boilerplate prefix, trailing period, and capitalizes", () => {
+    assert.equal(
+        formatActionMessage("Authentication is required to run a program as another user."),
+        "Run a program as another user"
+    )
+    assert.equal(
+        formatActionMessage("Authentication is required to mount /dev/sda1"),
+        "Mount /dev/sda1"
+    )
+    assert.equal(formatActionMessage("Unlock keyring"), "Unlock keyring")
+    assert.equal(formatActionMessage(""), "Authentication required")
+    assert.equal(formatActionMessage(null), "Authentication required")
+})
 
 test("formatPromptPlaceholder strips trailing colon and falls back to Password", () => {
     assert.equal(formatPromptPlaceholder("Password: "), "Password")
