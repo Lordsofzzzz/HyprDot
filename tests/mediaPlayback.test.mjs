@@ -5,6 +5,11 @@ import {
     cyclePlayer,
     formatTimestamp,
     seekStepSeconds,
+    createSeekBuffer,
+    effectiveSeekPosition,
+    stepSeekBuffer,
+    commitBufferedSeek,
+    clearSeekRepeat,
     computeSeekState,
     commitSeek,
     finishDrag,
@@ -53,6 +58,56 @@ test("seekStepSeconds scales with duration, Shift coarse mode, and hold repeats"
     assert.equal(seekStepSeconds(9000, false, 8), 60)
     assert.equal(seekStepSeconds(9000, false, 18), 120)
     assert.equal(seekStepSeconds(0), 5)
+})
+
+test("stepSeekBuffer, commitBufferedSeek, and effectiveSeekPosition manage optimistic seeks and invalidate on track change", () => {
+    const player = {
+        uniqueId: 7,
+        canSeek: true,
+        positionSupported: true,
+        lengthSupported: true,
+        length: 9000,
+        position: 100,
+    }
+    const seekState = computeSeekState(player, null)
+    let buf = createSeekBuffer()
+
+    // First tap accumulates from 100 -> 130 (2hr+ base step = 30s)
+    const r1 = stepSeekBuffer(player, seekState, buf, 1, { coarse: false, isAutoRepeat: false })
+    assert.equal(r1.changed, true)
+    assert.equal(r1.position, 130)
+    assert.equal(r1.delta, 30)
+    buf = r1.buffer
+    assert.equal(effectiveSeekPosition(player, seekState, buf), 130)
+
+    // Repeat ramp accumulates past 8 repeats (2x step = 60s)
+    let repeated = buf
+    for (let i = 0; i < 8; i++) {
+        const step = stepSeekBuffer(player, seekState, repeated, 1, { coarse: false, isAutoRepeat: true })
+        repeated = step.buffer
+    }
+    assert.equal(repeated.repeatCount, 8)
+    assert.equal(repeated.position, 130 + 7 * 30 + 60)
+
+    // Releasing key resets repeat count while preserving buffered position
+    const cleared = clearSeekRepeat(repeated)
+    assert.equal(cleared.repeatCount, 0)
+    assert.equal(cleared.position, repeated.position)
+
+    // Wheel commit updates buffer and clamps to [0, duration]
+    const wheel = commitBufferedSeek(player, seekState, 99999)
+    assert.equal(wheel.shouldSeek, true)
+    assert.equal(wheel.position, 9000)
+    assert.equal(effectiveSeekPosition(player, seekState, wheel.buffer), 9000)
+
+    // Same-title track change (different uniqueId or player object) invalidates buffer
+    const nextTrack = { ...player, uniqueId: 8, position: 12 }
+    const nextState = computeSeekState(nextTrack, null)
+    assert.equal(effectiveSeekPosition(nextTrack, nextState, wheel.buffer), 12)
+
+    const otherPlayer = { ...player, position: 42 }
+    const otherState = computeSeekState(otherPlayer, null)
+    assert.equal(effectiveSeekPosition(otherPlayer, otherState, wheel.buffer), 42)
 })
 
 test("computeSeekState and commitSeek recover from temporary capability drops on the same track", () => {

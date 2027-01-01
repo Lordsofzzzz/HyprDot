@@ -1,6 +1,8 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import {
+    normalizePage,
+    isTopLevelPage,
     resolveClockPage,
     topPanelViews,
     nextPanelView,
@@ -30,6 +32,25 @@ test("topPanelViews and nextPanelView cycle top-level views and skip subpages", 
     assert.equal(nextPanelView("Wi-Fi", true), null)
     assert.equal(nextPanelView("Audio", false), null)
     assert.equal(nextPanelView("Battery", true), null)
+
+    // Drill-down inside System (or any top-level view) suppresses Tab cycling
+    assert.equal(nextPanelView("System", true, true), null)
+    assert.equal(nextPanelView("System", false, true), null)
+})
+
+test("normalizePage and isTopLevelPage validate page graph membership", () => {
+    assert.equal(normalizePage("Battery"), "Battery")
+    assert.equal(normalizePage("Audio input"), "Audio input")
+    assert.equal(normalizePage("Audio output"), "")
+    assert.equal(normalizePage("Nonexistent"), "")
+    assert.equal(normalizePage(null), "")
+
+    assert.equal(isTopLevelPage(""), true)
+    assert.equal(isTopLevelPage("Notifications"), true)
+    assert.equal(isTopLevelPage("System"), true)
+    assert.equal(isTopLevelPage("Battery"), false)
+    assert.equal(isTopLevelPage("Wi-Fi"), false)
+    assert.equal(isTopLevelPage("Nonexistent"), true)
 })
 
 test("stepBackPage unwinds Audio input to Audio and everything else to root", () => {
@@ -74,6 +95,12 @@ test("decideBarToggle prevents split-brain close after internal back navigation"
     assert.deepEqual(
         decideBarToggle({ isOpen: true, currentScreen: s1, targetScreen: s2, currentPage: "Battery", requestedPage: "System" }),
         { action: "open", page: "System" }
+    )
+
+    // Invalid requested page normalizes to Controls root
+    assert.deepEqual(
+        decideBarToggle({ isOpen: false, currentScreen: null, targetScreen: s1, currentPage: "", requestedPage: "Bogus" }),
+        { action: "open", page: "" }
     )
 })
 

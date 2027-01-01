@@ -13,10 +13,6 @@ Singleton {
     readonly property alias duration: _timer.duration
     readonly property alias status: _timer.status
 
-    function enableFor(minutes) {
-        _timer.enableFor(minutes)
-    }
-
     function toggle() {
         _timer.active = !_timer.active
     }

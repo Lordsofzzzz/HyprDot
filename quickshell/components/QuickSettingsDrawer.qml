@@ -57,9 +57,7 @@ Item {
             closeAnim.stop()
             _active = true
             if (settingsLoader.item) {
-                settingsLoader.item.resetCalendar()
-                settingsLoader.forceActiveFocus()
-                settingsLoader.item.syncPageView(false)
+                settingsLoader.item.prepareOpen()
             }
             openAnim.restart()
         } else {
@@ -153,9 +151,7 @@ Item {
             height: root.animatedHeight
             opacity: Math.min(1, root.reveal * 1.35)
             onLoaded: {
-                settingsLoader.item.resetCalendar()
-                settingsLoader.forceActiveFocus()
-                settingsLoader.item.syncPageView(false)
+                settingsLoader.item.prepareOpen()
             }
             sourceComponent: SettingsCard {
                 onCloseRequested: QuickSettings.close()

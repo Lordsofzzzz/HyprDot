@@ -64,9 +64,9 @@ Singleton {
 
     Process {
         id: setProc
-        onExited: (code, status) => {
+        onExited: {
             root.writing = false
-            if (code === 0 && status === 0) debounce.restart()
+            debounce.restart()
             Qt.callLater(root.applyPending)
         }
     }

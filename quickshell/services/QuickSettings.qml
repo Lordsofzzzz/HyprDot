@@ -12,12 +12,17 @@ Singleton {
     readonly property var screen: OverlayController.activeScreen
     property string _page: ""
     readonly property string page: open ? _page : ""
+    readonly property bool topLevelView: Logic.isTopLevelPage(page)
+    property bool drilledDown: false
     readonly property var topViews: Logic.topPanelViews(Notifications.history.length > 0)
 
     Connections {
         target: OverlayController
         function onStateChanged() {
-            if (!root.open) root._page = ""
+            if (!root.open) {
+                root._page = ""
+                root.drilledDown = false
+            }
         }
     }
 
@@ -31,9 +36,11 @@ Singleton {
             requestedPage: requestedPage || "",
         })
         if (decision.action === "open") {
+            root.drilledDown = false
             root._page = decision.page
             OverlayController.open("quick-settings", output)
         } else if (decision.action === "switch") {
+            root.drilledDown = false
             root._page = decision.page
         } else {
             OverlayController.close("quick-settings")
@@ -45,17 +52,22 @@ Singleton {
     }
 
     function setPage(nextPage) {
-        if (root.open) root._page = nextPage || ""
+        if (!root.open) return
+        root.drilledDown = false
+        root._page = Logic.normalizePage(nextPage)
     }
 
     function back() {
-        if (root.open) root._page = Logic.stepBackPage(root._page)
+        if (!root.open) return
+        root.drilledDown = false
+        root._page = Logic.stepBackPage(root._page)
     }
 
     function cycleTopView() {
         if (!root.open) return false
-        const next = Logic.nextPanelView(root._page, Notifications.history.length > 0)
+        const next = Logic.nextPanelView(root._page, Notifications.history.length > 0, root.drilledDown)
         if (next === null) return false
+        root.drilledDown = false
         root._page = next
         return true
     }

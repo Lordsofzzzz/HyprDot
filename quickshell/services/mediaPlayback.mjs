@@ -57,6 +57,68 @@ export function computeSeekState(player, lastSeek) {
     }
 }
 
+export function createSeekBuffer() {
+    return { active: false, player: null, track: null, position: 0, repeatCount: 0 }
+}
+
+export function isSameBufferedTrack(player, buffer) {
+    return !!player && !!buffer && !!buffer.active && buffer.player === player && buffer.track === player.uniqueId
+}
+
+export function effectiveSeekPosition(player, seekState, buffer) {
+    if (isSameBufferedTrack(player, buffer)) return buffer.position
+    return seekState && typeof seekState.position === "number" ? seekState.position : 0
+}
+
+export function stepSeekBuffer(player, seekState, buffer, direction, options = {}) {
+    if (!player || !seekState || !seekState.visible || !seekState.enabled || seekState.duration <= 0) {
+        return { changed: false, delta: 0, position: 0, duration: 0, buffer: createSeekBuffer() }
+    }
+    const same = isSameBufferedTrack(player, buffer)
+    const repeatCount = options.isAutoRepeat && same ? buffer.repeatCount + 1 : 0
+    const step = seekStepSeconds(seekState.duration, !!options.coarse, repeatCount)
+    const base = same ? buffer.position : seekState.position
+    const next = Math.max(0, Math.min(seekState.duration, base + direction * step))
+    const committed = commitSeek(player, next, seekState)
+    if (!committed.shouldSeek) {
+        return { changed: false, delta: 0, position: base, duration: seekState.duration, buffer: createSeekBuffer() }
+    }
+    return {
+        changed: true,
+        delta: next - base,
+        position: committed.position,
+        duration: seekState.duration,
+        lastSeek: committed.lastSeek,
+        buffer: { active: true, player, track: player.uniqueId, position: committed.position, repeatCount },
+    }
+}
+
+export function commitBufferedSeek(player, seekState, value) {
+    if (!player || !seekState || !seekState.visible || !seekState.enabled || seekState.duration <= 0) {
+        return { shouldSeek: false, lastSeek: null, buffer: createSeekBuffer() }
+    }
+    const clamped = Math.max(0, Math.min(seekState.duration, value))
+    const committed = commitSeek(player, clamped, seekState)
+    if (!committed.shouldSeek) return { shouldSeek: false, lastSeek: null, buffer: createSeekBuffer() }
+    return {
+        shouldSeek: true,
+        position: committed.position,
+        lastSeek: committed.lastSeek,
+        buffer: { active: true, player, track: player.uniqueId, position: committed.position, repeatCount: 0 },
+    }
+}
+
+export function clearSeekRepeat(buffer) {
+    if (!buffer || !buffer.active) return createSeekBuffer()
+    return {
+        active: buffer.active,
+        player: buffer.player,
+        track: buffer.track,
+        position: buffer.position,
+        repeatCount: 0,
+    }
+}
+
 export function commitSeek(player, value, seekState) {
     if (!player || !seekState || !seekState.visible || !seekState.enabled) {
         return { shouldSeek: false, lastSeek: null }

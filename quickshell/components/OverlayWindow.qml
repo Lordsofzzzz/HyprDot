@@ -48,7 +48,7 @@ PanelWindow {
         GlobalShortcut {
             name: root.shortcutName
             description: root.shortcutDescription
-            onPressed: OverlayController.toggle(root.overlayId, null, "")
+            onPressed: OverlayController.toggle(root.overlayId, null)
         }
     }
 

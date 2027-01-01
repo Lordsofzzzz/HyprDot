@@ -28,10 +28,6 @@ Singleton {
         _quiet.active = !_quiet.active
     }
 
-    function enableQuietFor(minutes) {
-        _quiet.enableFor(minutes)
-    }
-
     function clearHistory() {
         _state = Logic.clearHistoryState(_state)
     }

@@ -10,6 +10,7 @@ ColumnLayout {
 
     Binding { target: Telemetry; property: "systemActive"; value: true }
     Binding { target: Telemetry; property: "systemMetric"; value: details.metric }
+    Binding { target: QuickSettings; property: "drilledDown"; value: !!details.selection }
 
     spacing: 22
 

@@ -14,10 +14,15 @@ Singleton {
     property var _chosenPlayer: null
     property var _lastSeek: null
     property var _dragState: null
+    property var _seekBuffer: Logic.createSeekBuffer()
 
     readonly property var _players: Logic.toArray(QsMpris.Mpris.players.values)
     readonly property var _player: Logic.selectPlayer(_players, _chosenPlayer)
     readonly property var _seekState: Logic.computeSeekState(_player, _lastSeek)
+    readonly property string _trackKey: _player ? String(_player.uniqueId) : ""
+
+    on_PlayerChanged: _clearSeekBuffer()
+    on_TrackKeyChanged: _clearSeekBuffer()
 
     readonly property bool hasPlayer: !!_player
     readonly property bool canCycle: _players.length > 1
@@ -32,8 +37,12 @@ Singleton {
     readonly property bool seekVisible: _seekState.visible
     readonly property bool seekEnabled: _seekState.enabled
     readonly property real seekDuration: _seekState.duration
-    readonly property real seekPosition: _seekState.position
-    readonly property string seekTooltip: _seekState.tooltip
+    readonly property real seekPosition: Logic.effectiveSeekPosition(_player, _seekState, _seekBuffer)
+
+    function _clearSeekBuffer() {
+        _seekSettle.stop()
+        _seekBuffer = Logic.createSeekBuffer()
+    }
 
     function cycle(delta) {
         _chosenPlayer = Logic.cyclePlayer(_players, _player, delta)
@@ -56,6 +65,7 @@ Singleton {
     }
 
     function beginSeekDrag() {
+        _clearSeekBuffer()
         dragging = true
         _dragState = _player ? { player: _player, track: _player.uniqueId } : null
     }
@@ -74,11 +84,31 @@ Singleton {
 
     function seekTo(value) {
         if (dragging) return
-        const result = Logic.commitSeek(_player, value, _seekState)
+        const result = Logic.commitBufferedSeek(_player, _seekState, value)
         if (result.shouldSeek) {
             _lastSeek = result.lastSeek
+            _seekBuffer = result.buffer
+            _seekSettle.restart()
             _player.position = result.position
         }
+    }
+
+    function nudgeSeek(direction, coarse, isAutoRepeat) {
+        if (dragging) return 0
+        const result = Logic.stepSeekBuffer(_player, _seekState, _seekBuffer, direction, {
+            coarse: !!coarse,
+            isAutoRepeat: !!isAutoRepeat,
+        })
+        if (!result.changed) return 0
+        _lastSeek = result.lastSeek
+        _seekBuffer = result.buffer
+        _seekSettle.restart()
+        _player.position = result.position
+        return result.delta
+    }
+
+    function resetSeekRepeat() {
+        _seekBuffer = Logic.clearSeekRepeat(_seekBuffer)
     }
 
     function formatTimestamp(seconds) {
@@ -87,6 +117,12 @@ Singleton {
 
     function seekStep(coarse, repeatCount) {
         return Logic.seekStepSeconds(seekDuration, !!coarse, repeatCount || 0)
+    }
+
+    Timer {
+        id: _seekSettle
+        interval: 450
+        onTriggered: root._seekBuffer = Logic.createSeekBuffer()
     }
 
     Timer {

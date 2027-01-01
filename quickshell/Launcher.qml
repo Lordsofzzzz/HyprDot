@@ -43,7 +43,11 @@ OverlayWindow {
         if (q === "")
             return apps.sort((a, b) => (a.name || "").localeCompare(b.name || ""))
         return apps
-            .map(a => ({ app: a, s: Math.max(score(a.name || "", q), score(a.genericName || "", q) - 10) }))
+            .map(a => {
+                const ns = score(a.name || "", q)
+                const gs = score(a.genericName || "", q)
+                return { app: a, s: Math.max(ns, gs >= 0 ? gs - 10 : -1) }
+            })
             .filter(x => x.s >= 0)
             .sort((x, y) => (y.s - x.s) || ((x.app.name || "").length - (y.app.name || "").length)
                               || (x.app.name || "").localeCompare(y.app.name || ""))
