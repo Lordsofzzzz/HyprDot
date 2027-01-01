@@ -9,7 +9,7 @@ import Quickshell
 import "../services"
 import ".."
 
-Item {
+FocusScope {
     id: root
 
     property var screen: null
@@ -57,8 +57,9 @@ Item {
     onOpenRequestedChanged: {
         if (openRequested) {
             closeAnim.stop()
+            const wasActive = _active
             _active = true
-            if (contentLoader.item) {
+            if (wasActive && contentLoader.item) {
                 contentLoader.item.prepareOpen()
             }
             openAnim.restart()
