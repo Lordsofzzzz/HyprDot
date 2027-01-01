@@ -31,6 +31,7 @@ Hyprland dotfiles — the repo lives directly at `~/.config`, no symlink manager
 - [brightnessctl](https://github.com/Hummer12007/brightnessctl) — backlight control
 - [hyprsunset](https://github.com/hyprwm/hyprsunset) — Night Light in Quick Settings
 - [playerctl](https://github.com/altdesktop/playerctl) — MPRIS media control
+- [wl-clipboard](https://github.com/bugaevc/wl-clipboard) + [cliphist](https://github.com/sentriz/cliphist) — optional, for background & image clipboard history (`SUPER+C`)
 - A [Nerd Font](https://www.nerdfonts.com/) (e.g. FiraCode Nerd Font)
 
 ## Install
@@ -87,6 +88,8 @@ quickshell/
 ├── WallpaperPicker.qml    # shared wallpaper and palette selector
 ├── Bar.qml                # per-screen top bar fused with the curved Quick Settings drawer
 ├── Launcher.qml           # app launcher overlay (SUPER+SPACE)
+├── ClipboardMenu.qml      # clipboard history overlay (SUPER+C)
+├── PolkitDialog.qml       # native Polkit authentication prompt
 ├── PowerMenu.qml          # power overlay — lock/suspend/hibernate/reboot/shutdown (SUPER+L)
 ├── Colors.qml             # color singleton (watches colors.json)
 ├── colors.json            # generated palette
@@ -104,6 +107,7 @@ quickshell/
 │   ├── MediaPlayback.qml       # MPRIS playback, seek, and player switching
 │   ├── Telemetry.qml           # CPU, GPU, RAM, storage, network, and battery monitor
 │   ├── Session.qml             # Hyprland workspace and power actions
+│   ├── Clipboard.qml           # clipboard history (cliphist + wl-clipboard, native fallback)
 │   └── ThemeSelection.qml      # wallpaper and palette discovery / apply
 └── components/
     ├── QuickSettingsDrawer.qml # single-surface curved top drawer fused with the top bar
@@ -182,6 +186,8 @@ SUPER is the Windows/Mod4 key.
 | `SUPER+SHIFT+Q` | Logout |
 | `SUPER+L` | Toggle power menu |
 | `SUPER+SHIFT+L` | Lock screen |
+| `SUPER+SPACE` | App launcher |
+| `SUPER+C` | Clipboard history (↑↓ navigate, ↵ copy & close, Del remove, Esc close) |
 | `SUPER+A` | Top-bar Quick Settings drawer (also click the status icons; arrows navigate, Space toggles, Enter opens sub-views, Tab switches views, Esc closes) |
 | `ALT+C` | Open drawer to Calendar / Notifications (also click the top-bar clock) |
 | `SUPER+T` | Wallpaper + palette picker (↑↓ row, ←→ scroll, ↵ apply) |

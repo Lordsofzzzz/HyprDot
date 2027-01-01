@@ -18,6 +18,8 @@ ShellRoot {
 
     PowerMenu {}
     Launcher {}
+    ClipboardMenu {}
+    PolkitDialog {}
     WallpaperPicker {}
 
     Variants {

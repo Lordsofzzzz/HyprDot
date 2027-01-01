@@ -9,4 +9,13 @@ hl.on("hyprland.start", function()
         exec quickshell --no-duplicate
     ]])
     hl.exec_cmd("pgrep -x hypridle >/dev/null || hypridle")
+    hl.exec_cmd([[
+        config="${XDG_CONFIG_HOME:-$HOME/.config}"
+        if command -v wl-paste >/dev/null 2>&1 && command -v cliphist >/dev/null 2>&1; then
+            pgrep -f "scripts/clipboard-store" >/dev/null || {
+                wl-paste --type text --watch "$config/scripts/clipboard-store" &
+                wl-paste --type image --watch "$config/scripts/clipboard-store" &
+            }
+        fi
+    ]])
 end)

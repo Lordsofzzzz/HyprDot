@@ -1,0 +1,17 @@
+#!/usr/bin/env sh
+# Guarded cliphist store hook invoked by `wl-paste --watch`.
+# Skips secret/password-manager clipboard offers and enforces owner-only DB perms.
+set -eu
+
+if [ "${CLIPBOARD_STATE:-}" = "sensitive" ]; then
+    exit 0
+fi
+
+if command -v wl-paste >/dev/null 2>&1; then
+    if wl-paste --list-types 2>/dev/null | grep -qxi 'x-kde-passwordManagerHint'; then
+        exit 0
+    fi
+fi
+
+umask 077
+exec cliphist store

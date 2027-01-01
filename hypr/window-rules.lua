@@ -28,6 +28,8 @@ hl.window_rule({
 local frosted_layers = {
     { name = "bar-blur",              namespace = "quickshell-bar" },
     { name = "launcher-blur",         namespace = "launcher" },
+    { name = "clipboard-blur",        namespace = "clipboard" },
+    { name = "polkit-blur",           namespace = "polkit" },
     { name = "wallpaper-picker-blur", namespace = "wallpaper-picker" },
     { name = "powermenu-blur",        namespace = "powermenu" },
     { name = "notifications-blur",    namespace = "quickshell-notifications" },
