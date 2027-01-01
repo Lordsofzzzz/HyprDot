@@ -135,6 +135,32 @@ Singleton {
     readonly property string batteryOverviewDetail: _batterySummary?.overviewDetail ?? ""
     readonly property string batteryPowerText: _batterySummary?.powerText ?? ""
 
+    property var _batteryAlertState: Logic.initialBatteryAlertState()
+
+    function _checkBatteryAlert() {
+        const res = Logic.evaluateBatteryAlert(_batteryAlertState, _batterySummary)
+        _batteryAlertState = res.state
+        if (res.alert) {
+            _batteryAlertProc.exec([
+                "notify-send",
+                "-a", "Battery",
+                "-u", res.alert.urgency,
+                "-h", "string:x-canonical-private-synchronous:hyprdot-battery",
+                res.alert.summary,
+                res.alert.body,
+            ])
+        }
+    }
+
+    onBatteryPresentChanged: _checkBatteryAlert()
+    onBatteryPercentChanged: _checkBatteryAlert()
+    onBatteryDischargingChanged: _checkBatteryAlert()
+    Component.onCompleted: _checkBatteryAlert()
+
+    Process {
+        id: _batteryAlertProc
+    }
+
     FileView {
         id: _thresholdFile
         path: root.batteryDetailsOpen && root._batterySysfsBase

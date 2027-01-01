@@ -414,3 +414,73 @@ export function appendBatteryPowerSample(samples, timeSeconds, charging, watts, 
     }
     return { samples: next, maximum: peak * 1.1 }
 }
+
+const BATTERY_ALERT_LEVELS = [5, 10, 20]
+
+export function initialBatteryAlertState() {
+    return { initialized: false, lastLevel: 100 }
+}
+
+function lowestCrossedBatteryLevel(percent) {
+    for (let i = 0; i < BATTERY_ALERT_LEVELS.length; i++) {
+        if (percent <= BATTERY_ALERT_LEVELS[i]) return BATTERY_ALERT_LEVELS[i]
+    }
+    return 100
+}
+
+export function evaluateBatteryAlert(state, summary) {
+    const cur = state || initialBatteryAlertState()
+    const s = summary || {}
+
+    if (!s.present) {
+        return { state: cur, alert: null }
+    }
+
+    const percent = typeof s.percent === "number" ? s.percent : 0
+    const discharging = !!s.discharging
+
+    // First valid reading establishes baseline without spamming on shell reload.
+    if (!cur.initialized) {
+        const baseline = discharging ? lowestCrossedBatteryLevel(percent) : 100
+        return {
+            state: { initialized: true, lastLevel: baseline },
+            alert: null,
+        }
+    }
+
+    if (!discharging || percent > 22) {
+        if (cur.lastLevel === 100) return { state: cur, alert: null }
+        return {
+            state: { initialized: true, lastLevel: 100 },
+            alert: null,
+        }
+    }
+
+    const crossed = lowestCrossedBatteryLevel(percent)
+    if (crossed >= cur.lastLevel) {
+        return { state: cur, alert: null }
+    }
+
+    let urgency = "normal"
+    let title = "Low battery (" + percent + "%)"
+    let body = "Plug in your charger soon."
+    if (crossed <= 5) {
+        urgency = "critical"
+        title = "Battery almost empty (" + percent + "%)"
+        body = "System may shut down at any moment."
+    } else if (crossed <= 10) {
+        urgency = "critical"
+        title = "Battery critically low (" + percent + "%)"
+        body = "Plug in your charger now to avoid losing work."
+    }
+
+    return {
+        state: { initialized: true, lastLevel: crossed },
+        alert: {
+            level: crossed,
+            urgency: urgency,
+            summary: title,
+            body: body,
+        },
+    }
+}

@@ -14,6 +14,8 @@ import {
     describeBatterySummary,
     describeBatteryDetails,
     appendBatteryPowerSample,
+    initialBatteryAlertState,
+    evaluateBatteryAlert,
     formatUptime,
     formatTemp,
     formatBytes,
@@ -243,6 +245,50 @@ test("battery summary, details, charge limit messaging, and power history direct
     const p4 = appendBatteryPowerSample(p3.samples, 60, true, 15, 30)
     assert.equal(p4.samples.length, 1)
     assert.equal(p4.samples[0].time, 60)
+})
+
+test("battery alert state machine fires once per threshold, skips reload spam, and resets on charge", () => {
+    // Baseline on startup while already at 18% must not spam a 20% toast on reload
+    let st = initialBatteryAlertState()
+    let r = evaluateBatteryAlert(st, { present: true, percent: 18, discharging: true })
+    assert.equal(r.alert, null)
+    assert.equal(r.state.lastLevel, 20)
+    st = r.state
+
+    // Dropping further to 10% fires critical 10% alert once
+    r = evaluateBatteryAlert(st, { present: true, percent: 10, discharging: true })
+    assert.equal(r.alert.level, 10)
+    assert.equal(r.alert.urgency, "critical")
+    assert.match(r.alert.summary, /10%/)
+    st = r.state
+
+    // Staying at 9% does not re-fire
+    r = evaluateBatteryAlert(st, { present: true, percent: 9, discharging: true })
+    assert.equal(r.alert, null)
+    st = r.state
+
+    // Dropping to 5% fires critical 5% alert
+    r = evaluateBatteryAlert(st, { present: true, percent: 5, discharging: true })
+    assert.equal(r.alert.level, 5)
+    assert.equal(r.alert.urgency, "critical")
+    st = r.state
+
+    // Plugging in resets lastLevel so a later discharge alerts cleanly
+    r = evaluateBatteryAlert(st, { present: true, percent: 15, discharging: false })
+    assert.equal(r.alert, null)
+    assert.equal(r.state.lastLevel, 100)
+    st = r.state
+
+    // Unplugging at 20% alerts normal low-battery toast
+    r = evaluateBatteryAlert(st, { present: true, percent: 20, discharging: true })
+    assert.equal(r.alert.level, 20)
+    assert.equal(r.alert.urgency, "normal")
+    assert.match(r.alert.summary, /20%/)
+    st = r.state
+
+    // Fluctuating up to 21% stays armed (hysteresis <= 22%), rising to 23% resets
+    assert.equal(evaluateBatteryAlert(st, { present: true, percent: 21, discharging: true }).state.lastLevel, 20)
+    assert.equal(evaluateBatteryAlert(st, { present: true, percent: 23, discharging: true }).state.lastLevel, 100)
 })
 
 test("scripts/system-stats runs against fixture /proc, /sys, and stubbed tools", () => {

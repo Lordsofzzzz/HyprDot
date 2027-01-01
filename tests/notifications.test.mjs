@@ -134,6 +134,15 @@ test("doNotDisturb archives non-transient notifications without showing toast an
     )
     assert.deepEqual(transientDnd.suppressedIds, [6])
     assert.equal(transientDnd.state.history.length, 1)
+
+    const criticalDnd = upsertNotification(
+        transientDnd.state,
+        { id: 7, summary: "Battery critically low", critical: true },
+        { doNotDisturb: true, nowMs: 400 }
+    )
+    assert.deepEqual(criticalDnd.suppressedIds, [])
+    assert.equal(criticalDnd.state.active.length, 1)
+    assert.equal(criticalDnd.state.active[0].summary, "Battery critically low")
 })
 
 test("removeActive, dismissAllActive, removeHistoryItem, and clearHistoryState operate cleanly", () => {

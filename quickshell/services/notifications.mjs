@@ -79,7 +79,7 @@ export function upsertNotification(state, raw, opts) {
     const entry = normalizeNotification(raw, nowMs, defaultTimeoutMs)
     const history = updateHistory(current.history, entry, maxHistory)
 
-    if (o.doNotDisturb) {
+    if (o.doNotDisturb && !entry.critical) {
         const active = toArray(current.active).filter(item => item.notifId !== entry.notifId)
         return {
             state: { active, history },
